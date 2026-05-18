@@ -1,0 +1,18 @@
+{
+  "query": "купить квартиру москва",
+  "region": "ru",
+  "results": [
+    {"position": 1, "url": "https://www.cian.ru/kupit-kvartiru-moskva/", "title": "Купить квартиру в Москве", "snippet": "45 678 объявлений", "domain": "www.cian.ru"},
+    {"position": 2, "url": "https://www.avito.ru/moskva/kvartiry/prodam", "title": "Купить квартиру в Москве — Авито", "snippet": "Объявления от собственников", "domain": "www.avito.ru"},
+    {"position": 3, "url": "https://domclick.ru/search?deal_type=sale", "title": "Квартиры в Москве — ДомКлик", "snippet": "Проверка чистоты", "domain": "domclick.ru"},
+    {"position": 4, "url": "https://realty.yandex.ru/moskva/kupit/kvartira/", "title": "Продажа квартир — Яндекс", "snippet": "32 456 объявлений", "domain": "realty.yandex.ru"},
+    {"position": 5, "url": "https://www.novostroy-m.ru/kvartiry/moskva", "title": "Новостройки Москвы", "snippet": "Цены от застройщиков", "domain": "www.novostroy-m.ru"},
+    {"position": 6, "url": "https://www.bn.ru/moskva/kvartiry/", "title": "Квартиры в Москве — БН", "snippet": "Поиск квартир", "domain": "www.bn.ru"},
+    {"position": 7, "url": "https://msk.etagi.com/realty/", "title": "Квартиры — Этажи", "snippet": "Купить квартиру", "domain": "msk.etagi.com"},
+    {"position": 8, "url": "https://www.domofond.ru/prodazha-kvartiry-moskva", "title": "Продажа квартир — Домофонд", "snippet": "Объявления", "domain": "www.domofond.ru"},
+    {"position": 9, "url": "https://market.yandex.ru/catalog/kvartiry", "title": "Яндекс Маркет", "snippet": "Товары для дома", "domain": "market.yandex.ru"},
+    {"position": 10, "url": "https://yandex.ru/maps/?text=kvartiry", "title": "Яндекс Карты", "snippet": "На карте", "domain": "yandex.ru"}
+  ],
+  "total_results": 1523000,
+  "search_time_ms": 245
+}

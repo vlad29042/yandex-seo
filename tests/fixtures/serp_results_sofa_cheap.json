@@ -1,0 +1,78 @@
+{
+  "query": "купить диван недорого",
+  "region": "ru",
+  "results": [
+    {
+      "position": 1,
+      "url": "https://www.mnogo-mebeli.ru/catalog/divany/",
+      "title": "Купить диван недорого от 9 990 руб — Много Мебели",
+      "snippet": "Недорогие диваны от производителя. Большой каталог диванов по низким ценам. Угловые, прямые, детские. Рассрочка без переплат.",
+      "domain": "mnogo-mebeli.ru"
+    },
+    {
+      "position": 2,
+      "url": "https://www.hoff.ru/catalog/divany/",
+      "title": "Диваны недорого — купить в интернет-магазине Hoff от 8 990 руб",
+      "snippet": "Недорогие диваны в Hoff. Акции и скидки каждый день. Более 1500 моделей. Бесплатная доставка от 5 000 руб.",
+      "domain": "hoff.ru"
+    },
+    {
+      "position": 3,
+      "url": "https://www.divan.ru/category/divany?price_max=30000",
+      "title": "Недорогие диваны — купить от 11 990 руб в Диван.ру",
+      "snippet": "Недорогие диваны в интернет-магазине Диван.ру. Каталог бюджетных диванов с ценами и фото. Доставка по всей России.",
+      "domain": "divan.ru"
+    },
+    {
+      "position": 4,
+      "url": "https://www.stolplit.ru/divany/nedorogie/",
+      "title": "Купить недорогой диван от производителя — Столплит",
+      "snippet": "Бюджетные диваны от 12 990 руб. Механизмы еврокнижка и аккордеон. Ткани практичные, устойчивые к истиранию.",
+      "domain": "stolplit.ru"
+    },
+    {
+      "position": 5,
+      "url": "https://www.ozon.ru/category/divany-7259/?sorting=price",
+      "title": "Диваны недорого — купить на Ozon по низкой цене",
+      "snippet": "Недорогие диваны на OZON. Сортировка по цене. Быстрая доставка, отзывы покупателей. Рассрочка от Ozon.",
+      "domain": "ozon.ru"
+    },
+    {
+      "position": 6,
+      "url": "https://www.wildberries.ru/catalog/mebel/myagkaya-mebel/divany",
+      "title": "Диваны недорого — купить на Wildberries со скидкой",
+      "snippet": "Купить диваны недорого на Wildberries. Скидки до 60%. Бесплатная доставка. Более 5000 моделей по лучшим ценам.",
+      "domain": "wildberries.ru"
+    },
+    {
+      "position": 7,
+      "url": "https://www.ikea.com/ru/ru/cat/divany-fu003/",
+      "title": "Диваны IKEA недорого — бюджетная мебель для дома",
+      "snippet": "Бюджетные диваны ИКЕА от 14 999 руб. Скандинавский дизайн, качественные материалы. Самовывоз и доставка.",
+      "domain": "ikea.com"
+    },
+    {
+      "position": 8,
+      "url": "https://www.avito.ru/rossiya/mebel_i_interer/divany-ASgBAgICAUTGB~pm7e0I",
+      "title": "Диваны недорого — объявления на Авито",
+      "snippet": "Купить диван б/у или новый недорого на Авито. Частные объявления и магазины. Доставка по России.",
+      "domain": "avito.ru"
+    },
+    {
+      "position": 9,
+      "url": "https://www.askona.ru/divany/",
+      "title": "Недорогие диваны Аскона — распродажа диванов",
+      "snippet": "Диваны Аскона со скидками. Распродажа до -40%. Ортопедические модели для комфортного отдыха.",
+      "domain": "askona.ru"
+    },
+    {
+      "position": 10,
+      "url": "https://market.yandex.ru/catalog--divany/23598210?how=aprice",
+      "title": "Купить диван недорого на Яндекс Маркете — от 6 990 руб",
+      "snippet": "Сортировка диванов по цене на Яндекс Маркете. Сравнение, рейтинги, отзывы. Кешбэк баллами.",
+      "domain": "market.yandex.ru"
+    }
+  ],
+  "total_results": 8500000,
+  "search_time_ms": 287
+}

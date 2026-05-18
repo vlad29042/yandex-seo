@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<yandexsearch version="1.0">
+  <request>
+    <query>купить квартиру москва</query>
+    <page>0</page>
+    <sortby order="descending" priority="no">rlv</sortby>
+    <maxpassages>3</maxpassages>
+    <groupings>
+      <groupby attr="d" mode="deep" groups-on-page="10" docs-in-group="1" />
+    </groupings>
+  </request>
+  <response date="20260518T120000">
+    <reqid>1716048000-12345</reqid>
+    <found priority="all">1523000</found>
+    <found priority="phrase">856000</found>
+    <found priority="strict">234000</found>
+    <grouping attr="d" mode="deep" groups-on-page="10" docs-in-group="1" curcateg="-1">
+      <found priority="all">1523000</found>
+      <found priority="phrase">856000</found>
+      <found priority="strict">234000</found>
+      <page first="1" last="10">0</page>
+      <group>
+        <categ attr="d" name="cian.ru" />
+        <doc id="doc1">
+          <url>https://www.cian.ru/kupit-kvartiru-moskva/</url>
+          <domain>www.cian.ru</domain>
+          <title><hlword>Купить</hlword> <hlword>квартиру</hlword> в <hlword>Москве</hlword> — объявления о продаже</title>
+          <passages>
+            <passage>Продажа квартир в <hlword>Москве</hlword>. 45 678 объявлений. Выберите <hlword>квартиру</hlword> на ЦИАН.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="avito.ru" />
+        <doc id="doc2">
+          <url>https://www.avito.ru/moskva/kvartiry/prodam</url>
+          <domain>www.avito.ru</domain>
+          <title><hlword>Купить квартиру</hlword> в <hlword>Москве</hlword> — Авито</title>
+          <passages>
+            <passage>Объявления о продаже квартир в <hlword>Москве</hlword> на Авито. Свежие предложения от собственников.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="domclick.ru" />
+        <doc id="doc3">
+          <url>https://domclick.ru/search?deal_type=sale&amp;category=apartment&amp;region=1</url>
+          <domain>domclick.ru</domain>
+          <title>Квартиры в <hlword>Москве</hlword> — ДомКлик от Сбербанка</title>
+          <passages>
+            <passage><hlword>Купить квартиру</hlword> в <hlword>Москве</hlword>. Проверка юридической чистоты. Ипотека от Сбербанка.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="realty.yandex.ru" />
+        <doc id="doc4">
+          <url>https://realty.yandex.ru/moskva/kupit/kvartira/</url>
+          <domain>realty.yandex.ru</domain>
+          <title>Продажа квартир в <hlword>Москве</hlword> — Яндекс Недвижимость</title>
+          <passages>
+            <passage>Найдите <hlword>квартиру</hlword> мечты в <hlword>Москве</hlword>. 32 456 объявлений от собственников и агентств.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="novostroy-m.ru" />
+        <doc id="doc5">
+          <url>https://www.novostroy-m.ru/kvartiry/moskva</url>
+          <domain>www.novostroy-m.ru</domain>
+          <title>Новостройки <hlword>Москвы</hlword> — <hlword>купить квартиру</hlword> от застройщика</title>
+          <passages>
+            <passage>Квартиры в новостройках <hlword>Москвы</hlword>. Цены от застройщиков. Рассрочка и ипотека.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+    </grouping>
+  </response>
+</yandexsearch>

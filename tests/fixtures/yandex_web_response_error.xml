@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<yandexsearch version="1.0">
+  <response>
+    <error code="33">The apikey is not valid for this IP address</error>
+  </response>
+</yandexsearch>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<yandexsearch version="1.0">
+  <request>
+    <query>buy apartment new york</query>
+    <page>0</page>
+    <sortby order="descending" priority="no">rlv</sortby>
+    <maxpassages>3</maxpassages>
+    <groupings>
+      <groupby attr="d" mode="deep" groups-on-page="10" docs-in-group="1" />
+    </groupings>
+  </request>
+  <response date="20260518T120000">
+    <reqid>1716048000-67890</reqid>
+    <found priority="all">892000</found>
+    <grouping attr="d" mode="deep" groups-on-page="10" docs-in-group="1" curcateg="-1">
+      <found priority="all">892000</found>
+      <page first="1" last="10">0</page>
+      <group>
+        <categ attr="d" name="zillow.com" />
+        <doc id="doc1">
+          <url>https://www.zillow.com/new-york-ny/</url>
+          <domain>www.zillow.com</domain>
+          <title><hlword>Buy</hlword> <hlword>Apartment</hlword> in <hlword>New York</hlword> - Zillow</title>
+          <passages>
+            <passage>Search <hlword>apartments</hlword> for sale in <hlword>New York</hlword> City. Browse listings with photos and pricing.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="realtor.com" />
+        <doc id="doc2">
+          <url>https://www.realtor.com/realestateandhomes-search/New-York_NY</url>
+          <domain>www.realtor.com</domain>
+          <title><hlword>New York</hlword> NY Real Estate - Homes for Sale</title>
+          <passages>
+            <passage>Find <hlword>apartments</hlword> and condos for sale in <hlword>New York</hlword>, NY. Updated daily.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+      <group>
+        <categ attr="d" name="streeteasy.com" />
+        <doc id="doc3">
+          <url>https://streeteasy.com/for-sale/nyc</url>
+          <domain>streeteasy.com</domain>
+          <title>NYC <hlword>Apartments</hlword> for Sale - StreetEasy</title>
+          <passages>
+            <passage>Browse <hlword>apartments</hlword> for sale in <hlword>New York</hlword> City on StreetEasy, the leading real estate marketplace.</passage>
+          </passages>
+          <mime-type>text/html</mime-type>
+          <charset>utf-8</charset>
+        </doc>
+      </group>
+    </grouping>
+  </response>
+</yandexsearch>

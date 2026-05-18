@@ -1,0 +1,18 @@
+{
+  "query": "квартиры в москве цены",
+  "region": "ru",
+  "results": [
+    {"position": 1, "url": "https://www.cian.ru/kupit-kvartiru-moskva/", "title": "Купить квартиру в Москве — ЦИАН", "snippet": "Цены от 3 млн", "domain": "www.cian.ru"},
+    {"position": 2, "url": "https://domclick.ru/search?deal_type=sale", "title": "Квартиры в Москве — ДомКлик", "snippet": "Ипотека от Сбербанка", "domain": "domclick.ru"},
+    {"position": 3, "url": "https://realty.yandex.ru/moskva/kupit/kvartira/", "title": "Купить квартиру — Яндекс", "snippet": "Цены и фото", "domain": "realty.yandex.ru"},
+    {"position": 4, "url": "https://www.avito.ru/moskva/kvartiry/prodam", "title": "Квартиры в Москве — Авито", "snippet": "Цены от собственников", "domain": "www.avito.ru"},
+    {"position": 5, "url": "https://www.novostroy-m.ru/kvartiry/moskva", "title": "Новостройки Москвы цены", "snippet": "От застройщиков", "domain": "www.novostroy-m.ru"},
+    {"position": 6, "url": "https://www.bn.ru/moskva/kvartiry/", "title": "Цены на квартиры — БН", "snippet": "Аналитика цен", "domain": "www.bn.ru"},
+    {"position": 7, "url": "https://msk.etagi.com/realty/", "title": "Цены на квартиры — Этажи", "snippet": "Средние цены", "domain": "msk.etagi.com"},
+    {"position": 8, "url": "https://www.irn.ru/price/", "title": "Индикаторы рынка недвижимости", "snippet": "Средняя цена за м2", "domain": "www.irn.ru"},
+    {"position": 9, "url": "https://www.domofond.ru/prodazha-kvartiry-moskva", "title": "Продажа квартир — Домофонд", "snippet": "Цены и фото", "domain": "www.domofond.ru"},
+    {"position": 10, "url": "https://realestate.ru/moskva/prices", "title": "Цены на недвижимость в Москве", "snippet": "Динамика цен", "domain": "realestate.ru"}
+  ],
+  "total_results": 987000,
+  "search_time_ms": 198
+}

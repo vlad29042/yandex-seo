@@ -1,0 +1,71 @@
+{
+  "keyword": "купить диван",
+  "cluster_id": 1,
+  "role": "pillar",
+  "target_url": "/catalog/divany/",
+  "content_type": "category_landing",
+  "title_tag": "Купить диван в интернет-магазине — каталог диванов с ценами и фото",
+  "meta_description": "Купить диван с доставкой по России. Более 2000 моделей: угловые, прямые, модульные диваны. Рассрочка 0%, гарантия от производителя.",
+  "h1": "Купить диван — каталог с ценами",
+  "target_word_count": 1500,
+  "target_keyword_density": {
+    "primary": {"keyword": "купить диван", "target_percent": 2.5, "min_percent": 1.5, "max_percent": 3.5},
+    "secondary": [
+      {"keyword": "диван недорого", "target_percent": 1.0},
+      {"keyword": "угловой диван", "target_percent": 0.8},
+      {"keyword": "диван-кровать", "target_percent": 0.7},
+      {"keyword": "прямой диван", "target_percent": 0.6},
+      {"keyword": "модульный диван", "target_percent": 0.5}
+    ]
+  },
+  "required_sections": [
+    {
+      "heading": "Виды диванов",
+      "heading_level": 2,
+      "min_words": 200,
+      "must_mention": ["угловой", "прямой", "модульный", "диван-кровать"]
+    },
+    {
+      "heading": "Как выбрать диван",
+      "heading_level": 2,
+      "min_words": 250,
+      "must_mention": ["размер", "механизм", "наполнитель", "обивка"]
+    },
+    {
+      "heading": "Механизмы раскладывания",
+      "heading_level": 2,
+      "min_words": 150,
+      "must_mention": ["еврокнижка", "аккордеон", "дельфин", "выкатной"]
+    },
+    {
+      "heading": "Материалы обивки",
+      "heading_level": 2,
+      "min_words": 150,
+      "must_mention": ["велюр", "рогожка", "кожа", "экокожа"]
+    },
+    {
+      "heading": "Часто задаваемые вопросы",
+      "heading_level": 2,
+      "min_words": 200,
+      "format": "faq",
+      "questions": [
+        "Какой диван лучше для ежедневного сна?",
+        "Какой механизм раскладывания самый надежный?",
+        "Как выбрать размер дивана для комнаты?",
+        "Какая обивка самая практичная?"
+      ]
+    }
+  ],
+  "internal_links": [
+    {"anchor": "угловые диваны", "target": "/catalog/divany/uglovye/"},
+    {"anchor": "прямые диваны", "target": "/catalog/divany/pryamye/"},
+    {"anchor": "модульные диваны", "target": "/catalog/divany/modulnye/"},
+    {"anchor": "диваны-кровати", "target": "/catalog/divany/divany-krovati/"}
+  ],
+  "competing_pages": [
+    "divan.ru/category/divany",
+    "hoff.ru/catalog/divany/",
+    "ikea.com/ru/ru/cat/divany-fu003/"
+  ],
+  "notes": "Focus on buyer intent. Include price ranges, comparison tables. Mention delivery and warranty as differentiators."
+}
