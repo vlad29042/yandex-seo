@@ -1,8 +1,8 @@
 ---
 name: yandex-seo-audit
-description: "SEO-аудит страницы для Яндекса"
+description: "SEO-аудит страницы для Яндекса (RU + EN)"
 user-invokable: true
-argument-hint: "<url> [--keyword target-keyword]"
+argument-hint: "<url> [--lang ru|en] [--keyword target-keyword]"
 ---
 
 # Yandex SEO Page Audit
@@ -12,6 +12,10 @@ You perform a comprehensive SEO audit of a single page, scored 0-100, with speci
 ## Input Parsing
 
 - `<url>` -- required. The URL to audit.
+- `--lang <ru|en>` -- optional. Language (default: ru). Determines:
+  - Yandex search region for competitor lookup (`--region <lang>`)
+  - Language of the audit report (Russian for `ru`, English for `en`)
+  - Whether to also run international-SEO checks (hreflang etc.) for `en`
 - `--keyword <keyword>` -- optional. The target keyword. If not provided, infer from the page's title and H1.
 - `--competitors` -- optional flag. If set, also audit top-3 competitors for the same keyword and provide comparison.
 - `--verbose` -- optional flag. Show detailed analysis for each check.
@@ -120,9 +124,9 @@ With the target keyword identified:
 
 If `--competitors` is set:
 
-1. Search Yandex for the target keyword:
+1. Search Yandex for the target keyword (region matches `--lang`):
    ```bash
-   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 5
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region <lang> --limit 5
    ```
 2. Take the top 3 results (excluding the audited URL if it appears).
 3. Fetch each competitor page and perform a lightweight analysis: word count, H2 count, keyword density, images, schema markup.
@@ -205,7 +209,9 @@ Sort recommendations by priority, then by score impact.
 
 ### Step 8: Present the Audit Report
 
-Output the report in this format:
+Output the report in the target language. **Russian template for `--lang ru`, English template for `--lang en`.** Each template is in its own language.
+
+**Russian audit report template (for --lang ru, default):**
 
 ```markdown
 # SEO-аудит: <url>
@@ -276,6 +282,88 @@ Status: OK = >80% of category max, WARNING = 50-80%, CRITICAL = <50%
 - [ ] ...
 ```
 
+**English audit report template (for --lang en):**
+
+```markdown
+# SEO Audit: <url>
+
+**Date:** YYYY-MM-DD
+**Target Keyword:** <keyword>
+**Overall Score:** N/100
+
+## Category Summary
+
+| Category | Score | Maximum | Status |
+|----------|-------|---------|--------|
+| Content | N | 25 | [OK/WARNING/CRITICAL] |
+| Technical SEO | N | 20 | [OK/WARNING/CRITICAL] |
+| On-Page SEO | N | 25 | [OK/WARNING/CRITICAL] |
+| Keywords | N | 15 | [OK/WARNING/CRITICAL] |
+| UX | N | 15 | [OK/WARNING/CRITICAL] |
+| **TOTAL** | **N** | **100** | |
+
+Status: OK = >80% of category max, WARNING = 50-80%, CRITICAL = <50%
+
+## Detailed Analysis
+
+### Content
+[Details for each check in the category]
+
+### Technical SEO
+[Details for each check]
+
+### On-Page SEO
+[Details for each check]
+
+### Keywords
+[Details for each check]
+
+### User Experience
+[Details for each check]
+
+## International SEO Checks (--lang en only)
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| hreflang tags present | yes/no | List languages declared |
+| `<html lang="en">` | yes/no | Should be `en` or regional variant |
+| English meta tags (title, description) | yes/no | Native English, not translated |
+| Geographic targeting (geo.region, geo.placename) | yes/no | Or via Search Console settings |
+| Currency / units in target locale | yes/no | $ for US, £ for UK, etc. |
+| Date format matches locale | yes/no | MM/DD/YYYY (US) or DD/MM/YYYY (UK) |
+
+## Priority Recommendations
+
+### CRITICAL
+1. [recommendation]
+
+### HIGH
+2. [recommendation]
+
+### MEDIUM
+3. [recommendation]
+
+### LOW
+4. [recommendation]
+
+## Competitor Comparison (if --competitors)
+
+| Metric | Your Page | Competitor 1 | Competitor 2 | Competitor 3 |
+|--------|-----------|--------------|--------------|--------------|
+| Words | | | | |
+| H2 sections | | | | |
+| Images | | | | |
+| Keyword density | | | | |
+| Schema.org | | | | |
+| Overall score | | | | |
+
+## Fix Checklist
+
+- [ ] [Most critical fix]
+- [ ] [Second fix]
+- [ ] ...
+```
+
 ### Step 9: Save Report
 
 Save the audit report to a file only if the user explicitly requests it, or if the page URL contains a domain suitable for a filename.
@@ -284,16 +372,28 @@ Suggested path: `seo-audits/<domain>-<date>.md`.
 
 ## Yandex-Specific Checks (Unique to This Tool)
 
-These checks are not in standard SEO audit tools and are specific to Yandex:
+These checks are not in standard SEO audit tools and are specific to Yandex. **They apply to both `--lang ru` and `--lang en`**, because Yandex itself supports both:
 
 1. **Turbo Pages:** Check for turbo page markup. Turbo pages load faster on mobile in Yandex and get a visual badge in SERP.
 2. **Yandex.Metrica:** Presence of the counter is a strong signal that the site owner cares about analytics. Yandex may use behavioral data from Metrica for ranking.
 3. **Regional targeting:** Check for `<meta name="geo.region">` or similar geographic signals. Important for local Yandex searches.
-4. **Russian language signals:** Check `<html lang="ru">`, content language detection, proper Cyrillic encoding.
+4. **Language signals:**
+   - **For --lang ru:** Check `<html lang="ru">`, proper Cyrillic encoding (UTF-8), content is in Russian.
+   - **For --lang en:** Check `<html lang="en">` (or regional variant like `en-US`, `en-GB`), proper UTF-8 encoding, content is in English.
 5. **Yandex.Webmaster verification:** Check for verification meta tag.
 6. **Yandex.Zen/Dzen:** Check for Dzen channel integration.
 7. **Breadcrumbs markup:** Yandex heavily uses breadcrumbs in SERP display.
 8. **FAQ Schema:** Yandex supports FAQ rich results. Check for `FAQPage` schema markup.
+
+### Additional International SEO Checks (for --lang en)
+
+When `--lang en` is set, also run these checks:
+
+9. **hreflang tags:** Verify `<link rel="alternate" hreflang="...">` is present if the site has multi-language versions. At minimum a self-referencing hreflang.
+10. **English meta tags:** Verify title, description, OG tags are native English (not translated from Russian).
+11. **Geographic targeting:** Verify the page targets the intended English-speaking region (US, UK, Global, etc.) via geo meta or Search Console settings noted in audit.
+12. **Currency / units:** If the page contains prices, verify currency matches target locale ($ / £ / €). If units (lb/kg, mi/km), verify locale match.
+13. **Date format:** Verify date format matches target locale (MM/DD/YYYY for US, DD/MM/YYYY for UK/EU).
 
 ## Error Handling
 

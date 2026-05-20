@@ -1,8 +1,8 @@
 ---
 name: yandex-seo-brief
-description: "Генерация контент-брифа на основе анализа топ-10 Яндекса"
+description: "Генерация контент-брифа на основе анализа топ-10 Яндекса (RU + EN)"
 user-invokable: true
-argument-hint: "<keyword> [--cluster cluster-plan.json]"
+argument-hint: "<keyword> [--lang ru|en] [--cluster cluster-plan.json]"
 ---
 
 # Yandex SEO Content Brief Generator
@@ -12,18 +12,23 @@ You analyze the Yandex top-10 for a target keyword and generate a comprehensive 
 ## Input Parsing
 
 - `<keyword>` -- required. The target keyword to create content for (Russian or English).
+- `--lang <ru|en>` -- optional. Language (default: ru). Determines:
+  - Search region for Yandex (passed as `--region <lang>`)
+  - Competitor analysis language
+  - Brief output language (Russian template for `ru`, English template for `en`)
+  - Style rules and keyword density expectations
 - `--cluster <file>` -- optional. Path to a cluster plan JSON file (from `/yseo cluster`). If provided, use cluster data to suggest internal links and related topics.
-- `--region <ru|en|tr>` -- optional. Search region (default: ru).
+- `--region <ru|en|tr>` -- deprecated alias. If both `--lang` and `--region` are provided, `--lang` wins. (`--region` is kept for backward compatibility.)
 - `--depth <N>` -- optional. Number of competitor pages to deeply analyze (default: 5, max: 10).
 
 ## Step-by-Step Execution
 
 ### Step 1: Search Yandex Top-10
 
-Fetch SERP results for the target keyword:
+Fetch SERP results for the target keyword (search region matches `--lang`):
 
 ```bash
-python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region <lang> --limit 10
 ```
 
 Parse the results. Extract: position, URL, title, snippet, domain.
@@ -121,7 +126,9 @@ Analyze what competitors miss:
 
 ### Step 5: Generate the Content Brief
 
-Create a comprehensive brief document with the following sections:
+Create a comprehensive brief document with the following sections. **Use the Russian template for `--lang ru`, the English template for `--lang en`.** Each template is written entirely in its target language; do NOT mix languages.
+
+**Russian brief template (for --lang ru, default):**
 
 ```markdown
 # Контент-бриф: <keyword>
@@ -227,6 +234,114 @@ Create a comprehensive brief document with the following sections:
 
 - [URL 1] -- что взять: [specific element]
 - [URL 2] -- что взять: [specific element]
+```
+
+**English brief template (for --lang en):**
+
+```markdown
+# Content Brief: <keyword>
+
+**Date:** YYYY-MM-DD
+**Target Keyword:** <keyword>
+**Search Intent:** [informational / transactional / navigational / mixed]
+
+## SEO Elements
+
+**Title (page title):**
+- Recommendation: "<Proposed title with keyword, max 60 chars>"
+- Length: N characters
+- Keyword: in the first 3 words
+
+**Meta Description:**
+- Recommendation: "<Proposed description with keyword, max 160 chars>"
+- Length: N characters
+- Contains: target keyword + call to action
+
+**H1:**
+- Recommendation: "<Unique H1, different from title, contains keyword>"
+- Rule: exactly one H1 per page, must differ from title
+
+**URL slug:**
+- Recommendation: `/<keyword-slug>`
+
+## Article Structure
+
+**Recommended content type:** [how-to / listicle / guide / review / comparison]
+**Target word count:** N-M words (competitor average + 20% = N, optimal = M)
+
+### Detailed Outline
+
+#### Introduction (150-200 words)
+- Hook: [propose a concrete hook]
+- Direct answer to the query in the first 2 sentences
+- Brief preview of what the article covers
+- Primary keyword in the first 100 words
+
+#### H2: <Heading 1> (300-500 words)
+- Subtopics to cover:
+  - Subtopic 1 (H3)
+  - Subtopic 2 (H3)
+- Required elements: [list / table / example]
+- LSI keywords: keyword1, keyword2
+
+#### H2: <Heading 2> (300-500 words)
+...
+
+#### H2: Frequently Asked Questions (FAQ)
+- Question 1: ...
+- Question 2: ...
+- Question 3: ...
+- Question 4: ...
+- Question 5: ...
+(Minimum 5 questions. Phrase them as real user queries.)
+
+#### Conclusion (100-150 words)
+- Brief recap of key points
+- Clear call to action
+
+## Keywords
+
+**Primary:** <keyword> (density: 2-3%)
+**Secondary:** keyword2, keyword3 (density: 1-1.5% each)
+**LSI / Semantic:** keyword4, keyword5, keyword6, keyword7 (natural use)
+
+## Internal Linking
+
+| Anchor | Target Page | Context |
+|--------|-------------|---------|
+| <anchor text> | <target URL or planned page> | <where in the article> |
+
+## Content Requirements
+
+### Must Have:
+- [ ] Primary keyword in title, H1, first 100 words
+- [ ] At least 1 list or table per 500 words
+- [ ] All images have descriptive alt text containing the keyword or LSI
+- [ ] Paragraphs no longer than 150 words
+- [ ] Heading hierarchy with no skipped levels (H1 > H2 > H3)
+- [ ] FAQ section with at least 5 questions
+- [ ] Active voice in 80%+ of sentences
+
+### Forbidden:
+- [ ] Fabricated statistics or facts without source
+- [ ] Keyword stuffing (density > 4%)
+- [ ] Paragraphs copied from competitors
+- [ ] Filler phrases ("at the present time", "as of today", "this article")
+- [ ] One-sentence paragraphs (except for emphasis)
+- [ ] Skipping heading levels (H2 -> H4)
+
+## Competitor Analysis
+
+[Include the competitor comparison table from Step 3]
+
+## Content Gaps (Our Advantages)
+
+[List content gaps found in Step 4 with specific recommendations]
+
+## Sources and References
+
+- [URL 1] -- what to take: [specific element]
+- [URL 2] -- what to take: [specific element]
 ```
 
 ### Step 6: Integrate Cluster Data (if --cluster provided)

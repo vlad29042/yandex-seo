@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Keyword expander for Yandex SEO.
+"""Keyword expander for Yandex SEO (bilingual: RU + EN).
 
 Takes 1-3 seed keywords and generates a full expanded keyword list with:
 - Synonyms and variations
 - Long-tail queries
-- Question-form queries (как, где, какой, сколько, почему)
-- Russian morphology awareness (cases, plural forms)
+- Question-form queries (как, где, какой / how, what, why...)
+- Morphology awareness (Russian cases & plurals, English plurals/-ing/-ed)
 - Geo-modifiers (city, region)
-- Commercial modifiers (купить, заказать, цена, стоимость, недорого)
-- Informational modifiers (как выбрать, рейтинг, отзывы, сравнение)
+- Commercial modifiers (купить, цена / buy, price...)
+- Informational modifiers (как выбрать, рейтинг / how to choose, best...)
 - Intent classification (commercial/informational/navigational/transactional)
 
 Usage:
   python keyword_expander.py --seeds "диван" "кресло"
+  python keyword_expander.py --seeds "sofa" --lang en --no-geo
   python keyword_expander.py --seeds "купить диван" --geo "москва" "спб"
   python keyword_expander.py --seeds "диван" --output expanded.json
 """
@@ -28,15 +29,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 # ---------------------------------------------------------------------------
-# Russian morphology helpers (rule-based, no external libs)
+# Russian language pack
 # ---------------------------------------------------------------------------
-
-# Common Russian noun endings and their case/plural forms
-# This is a simplified morphology engine — handles the most common patterns.
-
-# Masculine noun patterns (ending in consonant or -ь)
-# Feminine noun patterns (ending in -а, -я, -ь)
-# Neuter noun patterns (ending in -о, -е)
 
 COMMERCIAL_MODIFIERS = [
     "купить",
@@ -123,6 +117,59 @@ DEFAULT_GEO_MODIFIERS = [
     "ростов-на-дону",
     "самара",
 ]
+
+LONGTAIL_QUALIFIERS = [
+    "для дома", "для квартиры", "для офиса", "для дачи",
+    "своими руками", "на заказ", "по размерам",
+    "новый", "б/у", "бывший в употреблении",
+    "маленький", "большой", "угловой", "раскладной", "модульный",
+    "современный", "классический", "премиум", "эконом",
+    "2024", "2025", "2026",
+]
+
+
+# ---------------------------------------------------------------------------
+# English language pack
+# ---------------------------------------------------------------------------
+
+COMMERCIAL_MODIFIERS_EN = [
+    "buy", "order", "purchase", "price", "cost", "cheap", "affordable",
+    "best deal", "discount", "sale", "on sale", "for sale", "near me",
+    "wholesale", "in stock", "free shipping", "shop", "store",
+]
+
+INFORMATIONAL_MODIFIERS_EN = [
+    "how to", "what is", "guide", "tutorial", "tips", "best practices",
+    "examples", "definition", "meaning", "explained", "vs", "comparison",
+    "review", "reviews", "rating", "top", "best", "complete guide",
+    "for beginners", "advanced", "step by step",
+]
+
+QUESTION_TEMPLATES_EN = [
+    "how to {kw}", "what is {kw}", "why {kw}", "where to {kw}",
+    "when to {kw}", "which {kw}", "who needs {kw}",
+    "is {kw} worth it", "can I {kw}", "should I {kw}",
+    "does {kw} work", "how does {kw} work", "how much {kw}",
+    "what does {kw} mean",
+]
+
+LONGTAIL_QUALIFIERS_EN = [
+    "for beginners", "for small business", "in 2026", "with free trial",
+    "without coding", "step by step", "complete guide", "no experience",
+    "from scratch", "best practices", "common mistakes",
+]
+
+GEO_MODIFIERS_EN = ["near me", "online", "local", "nearby"]
+
+DEFAULT_GEO_CITIES_EN = [
+    "new york", "london", "san francisco", "los angeles", "chicago",
+    "boston", "seattle", "toronto", "sydney", "dubai",
+]
+
+
+# ---------------------------------------------------------------------------
+# Russian morphology helpers (rule-based, no external libs)
+# ---------------------------------------------------------------------------
 
 # Common Russian word endings for basic morphological transformations
 _VOWELS = set("аеёиоуыэюя")
@@ -231,17 +278,77 @@ def _generate_plural_forms(word: str) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
+# English morphology helpers (Porter-style simple stemming)
+# ---------------------------------------------------------------------------
+
+def english_morphology(word: str) -> Set[str]:
+    """Generate common English forms: plural, gerund, past.
+
+    Examples:
+      "sofa"   -> {"sofa", "sofas", "sofaing", "sofaed"}
+      "buy"    -> {"buy", "buys", "buying", "buyed"}  (irregular forms not handled)
+      "review" -> {"review", "reviews", "reviewing", "reviewed"}
+    """
+    forms: Set[str] = {word}
+    if not word:
+        return forms
+
+    # Plural: -s / -es
+    if not word.endswith("s"):
+        if word.endswith(("s", "x", "z", "ch", "sh")):
+            forms.add(word + "es")
+        else:
+            forms.add(word + "s")
+            # Also include -es alternative for some words
+            if word.endswith(("x", "z", "ch", "sh")):
+                forms.add(word + "es")
+
+    # Words ending in -y -> -ies plural (e.g., city -> cities)
+    if word.endswith("y") and len(word) > 1 and word[-2] not in "aeiou":
+        forms.add(word[:-1] + "ies")
+
+    # Gerund: -ing
+    if not word.endswith("ing"):
+        if word.endswith("e") and len(word) > 1:
+            forms.add(word[:-1] + "ing")
+        else:
+            forms.add(word + "ing")
+
+    # Past tense / past participle: -ed / -d
+    if not word.endswith("ed"):
+        if word.endswith("e"):
+            forms.add(word + "d")
+        elif word.endswith("y") and len(word) > 1 and word[-2] not in "aeiou":
+            forms.add(word[:-1] + "ied")
+        else:
+            forms.add(word + "ed")
+
+    # Comparative / superlative for short adjectives (-er, -est)
+    # Only add if word is short (likely an adjective)
+    if len(word) <= 6 and not word.endswith(("er", "est", "ing", "ed", "s")):
+        if word.endswith("e"):
+            forms.add(word + "r")
+            forms.add(word + "st")
+        else:
+            forms.add(word + "er")
+            forms.add(word + "est")
+
+    return forms
+
+
+# ---------------------------------------------------------------------------
 # Intent classification
 # ---------------------------------------------------------------------------
 
-_COMMERCIAL_SIGNALS = {
+# Russian signals
+_COMMERCIAL_SIGNALS_RU = {
     "купить", "заказать", "цена", "стоимость", "недорого", "дешево",
     "доставка", "рассрочка", "кредит", "скидка", "акция", "каталог",
     "магазин", "интернет-магазин", "оптом", "наличии", "распродажа",
     "аренда", "арендовать", "прокат",
 }
 
-_INFORMATIONAL_SIGNALS = {
+_INFORMATIONAL_SIGNALS_RU = {
     "как", "что", "почему", "зачем", "когда", "где", "чем", "какой",
     "какая", "какое", "какие", "рейтинг", "отзывы", "обзор", "сравнение",
     "лучшие", "топ", "виды", "характеристики", "размеры", "инструкция",
@@ -249,48 +356,120 @@ _INFORMATIONAL_SIGNALS = {
     "минусы", "можно",
 }
 
-_NAVIGATIONAL_SIGNALS = {
+_NAVIGATIONAL_SIGNALS_RU = {
     "сайт", "официальный", "вход", "личный кабинет", "регистрация",
     "контакты", "адрес", "телефон", "карта",
 }
 
-_TRANSACTIONAL_SIGNALS = {
+_TRANSACTIONAL_SIGNALS_RU = {
     "скачать", "установить", "подписаться", "зарегистрироваться",
     "войти", "оформить", "оплатить", "рассчитать", "калькулятор",
     "загрузить", "активировать",
 }
 
+# Back-compat aliases (some tests / external code may import these)
+_COMMERCIAL_SIGNALS = _COMMERCIAL_SIGNALS_RU
+_INFORMATIONAL_SIGNALS = _INFORMATIONAL_SIGNALS_RU
+_NAVIGATIONAL_SIGNALS = _NAVIGATIONAL_SIGNALS_RU
+_TRANSACTIONAL_SIGNALS = _TRANSACTIONAL_SIGNALS_RU
 
-def classify_intent(keyword: str) -> str:
+# English signals
+COMMERCIAL_SIGNALS_EN = {
+    "buy", "price", "cost", "cheap", "sale", "discount", "shop", "purchase",
+    "order", "deal", "affordable", "wholesale", "shipping", "store",
+    "stock", "near",
+}
+
+INFORMATIONAL_SIGNALS_EN = {
+    "how", "what", "why", "guide", "tutorial", "tips", "examples", "explained",
+    "meaning", "definition", "review", "reviews", "rating", "top", "best",
+    "vs", "comparison", "beginners",
+}
+
+NAVIGATIONAL_SIGNALS_EN = {
+    "login", "website", "official", "homepage", "contact", "site",
+}
+
+TRANSACTIONAL_SIGNALS_EN = {
+    "download", "signup", "subscribe", "register", "demo", "trial",
+    "install", "activate",
+}
+
+# Multi-word signals
+_COMMERCIAL_MULTIWORD_RU = ["интернет-магазин", "с доставкой", "в рассрочку",
+                            "в кредит", "со скидкой"]
+_INFORMATIONAL_MULTIWORD_RU = ["как выбрать", "что такое", "чем отличается",
+                               "плюсы и минусы", "можно ли"]
+_NAVIGATIONAL_MULTIWORD_RU = ["личный кабинет", "официальный сайт"]
+
+_COMMERCIAL_MULTIWORD_EN = ["near me", "for sale", "on sale", "in stock",
+                            "free shipping", "best deal", "wholesale price"]
+_INFORMATIONAL_MULTIWORD_EN = ["how to", "what is", "what does", "step by step",
+                               "complete guide", "best practices", "for beginners"]
+_NAVIGATIONAL_MULTIWORD_EN = ["sign in", "log in", "official site",
+                              "official website"]
+_TRANSACTIONAL_MULTIWORD_EN = ["free trial", "sign up", "log in"]
+
+
+def classify_intent(keyword: str, lang: str = "ru") -> str:
     """Classify search intent of a keyword.
+
+    Parameters
+    ----------
+    keyword : str
+        The keyword to classify.
+    lang : str
+        Language: "ru" (default) or "en". Determines which signal sets to use.
 
     Returns one of: commercial, informational, navigational, transactional.
     """
+    if lang == "en":
+        commercial = COMMERCIAL_SIGNALS_EN
+        informational = INFORMATIONAL_SIGNALS_EN
+        navigational = NAVIGATIONAL_SIGNALS_EN
+        transactional = TRANSACTIONAL_SIGNALS_EN
+        commercial_mw = _COMMERCIAL_MULTIWORD_EN
+        informational_mw = _INFORMATIONAL_MULTIWORD_EN
+        navigational_mw = _NAVIGATIONAL_MULTIWORD_EN
+        transactional_mw = _TRANSACTIONAL_MULTIWORD_EN
+    else:
+        commercial = _COMMERCIAL_SIGNALS_RU
+        informational = _INFORMATIONAL_SIGNALS_RU
+        navigational = _NAVIGATIONAL_SIGNALS_RU
+        transactional = _TRANSACTIONAL_SIGNALS_RU
+        commercial_mw = _COMMERCIAL_MULTIWORD_RU
+        informational_mw = _INFORMATIONAL_MULTIWORD_RU
+        navigational_mw = _NAVIGATIONAL_MULTIWORD_RU
+        transactional_mw = []
+
     words = set(keyword.lower().split())
 
     # Score each intent
     scores = {
-        "commercial": len(words & _COMMERCIAL_SIGNALS),
-        "informational": len(words & _INFORMATIONAL_SIGNALS),
-        "navigational": len(words & _NAVIGATIONAL_SIGNALS),
-        "transactional": len(words & _TRANSACTIONAL_SIGNALS),
+        "commercial": len(words & commercial),
+        "informational": len(words & informational),
+        "navigational": len(words & navigational),
+        "transactional": len(words & transactional),
     }
 
     # Check multi-word signals
     kw_lower = keyword.lower()
-    for signal in ["интернет-магазин", "с доставкой", "в рассрочку", "в кредит", "со скидкой"]:
+    for signal in commercial_mw:
         if signal in kw_lower:
             scores["commercial"] += 2
-    for signal in ["как выбрать", "что такое", "чем отличается", "плюсы и минусы", "можно ли"]:
+    for signal in informational_mw:
         if signal in kw_lower:
             scores["informational"] += 2
-    for signal in ["личный кабинет", "официальный сайт"]:
+    for signal in navigational_mw:
         if signal in kw_lower:
             scores["navigational"] += 2
+    for signal in transactional_mw:
+        if signal in kw_lower:
+            scores["transactional"] += 2
 
     # Transactional verbs at start of query are strong signals
     first_word = kw_lower.split()[0] if kw_lower.split() else ""
-    if first_word in _TRANSACTIONAL_SIGNALS:
+    if first_word in transactional:
         scores["transactional"] += 1
 
     best = max(scores, key=lambda k: scores[k])
@@ -305,9 +484,32 @@ def classify_intent(keyword: str) -> str:
 # Keyword expansion
 # ---------------------------------------------------------------------------
 
-def expand_with_commercial(seed: str) -> List[Dict[str, str]]:
+def expand_with_commercial(seed: str, lang: str = "ru") -> List[Dict[str, str]]:
     """Add commercial modifiers to a seed keyword."""
     results: List[Dict[str, str]] = []
+    if lang == "en":
+        modifiers = COMMERCIAL_MODIFIERS_EN
+        for mod in modifiers:
+            # English: prefix verbs, suffix attributes
+            if mod in ("buy", "order", "purchase", "shop"):
+                kw = f"{mod} {seed}"
+            elif mod in ("cheap", "affordable", "best deal", "discount",
+                         "wholesale"):
+                kw = f"{mod} {seed}"
+            elif mod in ("on sale", "for sale", "near me", "in stock",
+                         "free shipping"):
+                kw = f"{seed} {mod}"
+            elif mod in ("price", "cost", "store"):
+                kw = f"{seed} {mod}"
+            elif mod == "sale":
+                kw = f"{seed} {mod}"
+            else:
+                kw = f"{seed} {mod}"
+            results.append({"keyword": kw, "intent": "commercial",
+                            "modifier_type": "commercial"})
+        return results
+
+    # Russian (default)
     for mod in COMMERCIAL_MODIFIERS:
         # Prepend or append based on modifier
         if mod in ("купить", "заказать"):
@@ -320,49 +522,95 @@ def expand_with_commercial(seed: str) -> List[Dict[str, str]]:
             kw = f"{seed} {mod}"
         else:
             kw = f"{seed} {mod}"
-        results.append({"keyword": kw, "intent": "commercial", "modifier_type": "commercial"})
+        results.append({"keyword": kw, "intent": "commercial",
+                        "modifier_type": "commercial"})
     return results
 
 
-def expand_with_informational(seed: str) -> List[Dict[str, str]]:
+def expand_with_informational(seed: str, lang: str = "ru") -> List[Dict[str, str]]:
     """Add informational modifiers to a seed keyword."""
     results: List[Dict[str, str]] = []
+    if lang == "en":
+        for mod in INFORMATIONAL_MODIFIERS_EN:
+            # English: most info modifiers go before noun, but a few after
+            if mod in ("how to", "what is", "best", "top", "complete guide"):
+                kw = f"{mod} {seed}"
+            elif mod in ("for beginners", "advanced", "step by step",
+                         "explained", "vs"):
+                kw = f"{seed} {mod}"
+            elif mod in ("guide", "tutorial", "tips", "examples",
+                         "definition", "meaning", "comparison", "review",
+                         "reviews", "rating", "best practices"):
+                kw = f"{seed} {mod}"
+            else:
+                kw = f"{seed} {mod}"
+            results.append({"keyword": kw, "intent": "informational",
+                            "modifier_type": "informational"})
+        return results
+
+    # Russian (default)
     for mod in INFORMATIONAL_MODIFIERS:
         if mod in ("как выбрать", "какой выбрать", "чем отличается"):
             kw = f"{mod} {seed}"
         else:
             kw = f"{seed} {mod}"
-        results.append({"keyword": kw, "intent": "informational", "modifier_type": "informational"})
+        results.append({"keyword": kw, "intent": "informational",
+                        "modifier_type": "informational"})
     return results
 
 
-def expand_with_questions(seed: str) -> List[Dict[str, str]]:
+def expand_with_questions(seed: str, lang: str = "ru") -> List[Dict[str, str]]:
     """Generate question-form keywords."""
     results: List[Dict[str, str]] = []
-    for template in QUESTION_TEMPLATES:
+    templates = QUESTION_TEMPLATES_EN if lang == "en" else QUESTION_TEMPLATES
+    for template in templates:
         kw = template.format(kw=seed)
-        results.append({"keyword": kw, "intent": "informational", "modifier_type": "question"})
+        results.append({"keyword": kw, "intent": "informational",
+                        "modifier_type": "question"})
     return results
 
 
-def expand_with_geo(seed: str, cities: Optional[List[str]] = None) -> List[Dict[str, str]]:
+def expand_with_geo(seed: str, cities: Optional[List[str]] = None,
+                    lang: str = "ru") -> List[Dict[str, str]]:
     """Add geo-modifiers to a seed keyword."""
-    geo_list = cities if cities else DEFAULT_GEO_MODIFIERS[:5]  # top-5 by default
     results: List[Dict[str, str]] = []
+
+    if lang == "en":
+        # English uses "near me", "in {city}", "online", etc.
+        geo_list = cities if cities else DEFAULT_GEO_CITIES_EN[:5]
+        # First add generic geo modifiers
+        for geo_mod in GEO_MODIFIERS_EN:
+            if "{city}" not in geo_mod:
+                kw = f"{seed} {geo_mod}"
+                results.append({"keyword": kw, "intent": "commercial",
+                                "modifier_type": "geo"})
+        # Then city-specific
+        for city in geo_list:
+            kw_post = f"{seed} {city}"
+            kw_pre = f"{seed} in {city}"
+            results.append({"keyword": kw_post, "intent": "commercial",
+                            "modifier_type": "geo"})
+            results.append({"keyword": kw_pre, "intent": "commercial",
+                            "modifier_type": "geo"})
+        return results
+
+    # Russian (default)
+    geo_list = cities if cities else DEFAULT_GEO_MODIFIERS[:5]
     for city in geo_list:
         kw_post = f"{seed} {city}"
         kw_pre = f"{seed} в {city}" if not city.startswith("в ") else f"{seed} {city}"
-        results.append({"keyword": kw_post, "intent": "commercial", "modifier_type": "geo"})
+        results.append({"keyword": kw_post, "intent": "commercial",
+                        "modifier_type": "geo"})
         if kw_pre != kw_post:
-            results.append({"keyword": kw_pre, "intent": "commercial", "modifier_type": "geo"})
+            results.append({"keyword": kw_pre, "intent": "commercial",
+                            "modifier_type": "geo"})
     return results
 
 
-def expand_with_morphology(seed: str) -> List[Dict[str, str]]:
+def expand_with_morphology(seed: str, lang: str = "ru") -> List[Dict[str, str]]:
     """Generate morphological variations of the seed keyword.
 
-    Applies case forms to each word in the seed and builds combinations.
-    To keep output manageable, only applies to the last word (noun head).
+    Applies morphology to the last word (typically the head noun).
     """
     words = seed.split()
     if not words:
@@ -370,13 +618,16 @@ def expand_with_morphology(seed: str) -> List[Dict[str, str]]:
 
     results: List[Dict[str, str]] = []
 
-    # Apply morphology to the last word (typically the head noun)
     head = words[-1]
     prefix = " ".join(words[:-1])
-    case_forms = _generate_case_forms(head)
-    plural_forms = _generate_plural_forms(head)
 
-    all_forms = set(case_forms) | set(plural_forms)
+    if lang == "en":
+        all_forms = english_morphology(head)
+    else:
+        case_forms = _generate_case_forms(head)
+        plural_forms = _generate_plural_forms(head)
+        all_forms = set(case_forms) | set(plural_forms)
+
     all_forms.discard(head)  # Remove original
 
     for form in sorted(all_forms):
@@ -386,30 +637,26 @@ def expand_with_morphology(seed: str) -> List[Dict[str, str]]:
             kw = form
         results.append({
             "keyword": kw,
-            "intent": classify_intent(kw),
+            "intent": classify_intent(kw, lang=lang),
             "modifier_type": "morphological",
         })
 
     return results
 
 
-def expand_with_longtail(seed: str) -> List[Dict[str, str]]:
+def expand_with_longtail(seed: str, lang: str = "ru") -> List[Dict[str, str]]:
     """Generate long-tail variations by combining seed with common qualifiers."""
-    qualifiers = [
-        "для дома", "для квартиры", "для офиса", "для дачи",
-        "своими руками", "на заказ", "по размерам",
-        "новый", "б/у", "бывший в употреблении",
-        "маленький", "большой", "угловой", "раскладной", "модульный",
-        "современный", "классический", "премиум", "эконом",
-        "2024", "2025", "2026",
-    ]
+    if lang == "en":
+        qualifiers = LONGTAIL_QUALIFIERS_EN
+    else:
+        qualifiers = LONGTAIL_QUALIFIERS
 
     results: List[Dict[str, str]] = []
     for qual in qualifiers:
         kw = f"{seed} {qual}"
         results.append({
             "keyword": kw,
-            "intent": classify_intent(kw),
+            "intent": classify_intent(kw, lang=lang),
             "modifier_type": "longtail",
         })
     return results
@@ -424,6 +671,7 @@ def expand_keywords(
     include_geo: bool = True,
     include_morphology: bool = True,
     include_longtail: bool = True,
+    lang: str = "ru",
 ) -> Dict[str, Any]:
     """Expand seed keywords into a full keyword list.
 
@@ -445,12 +693,17 @@ def expand_keywords(
         Include morphological variations.
     include_longtail : bool
         Include long-tail variations.
+    lang : str
+        Language: "ru" (default) or "en".
 
     Returns
     -------
     dict
         Expanded keywords with metadata.
     """
+    if lang not in ("ru", "en"):
+        raise ValueError(f"Unsupported language: {lang!r} (expected 'ru' or 'en')")
+
     all_keywords: List[Dict[str, str]] = []
     seen: Set[str] = set()
 
@@ -473,28 +726,28 @@ def expand_keywords(
             seen.add(seed_clean)
             all_keywords.append({
                 "keyword": seed_clean,
-                "intent": classify_intent(seed_clean),
+                "intent": classify_intent(seed_clean, lang=lang),
                 "modifier_type": "seed",
                 "source_seed": seed_clean,
             })
 
         if include_commercial:
-            _add(expand_with_commercial(seed_clean), seed_clean)
+            _add(expand_with_commercial(seed_clean, lang=lang), seed_clean)
 
         if include_informational:
-            _add(expand_with_informational(seed_clean), seed_clean)
+            _add(expand_with_informational(seed_clean, lang=lang), seed_clean)
 
         if include_questions:
-            _add(expand_with_questions(seed_clean), seed_clean)
+            _add(expand_with_questions(seed_clean, lang=lang), seed_clean)
 
         if include_geo:
-            _add(expand_with_geo(seed_clean, geo), seed_clean)
+            _add(expand_with_geo(seed_clean, geo, lang=lang), seed_clean)
 
         if include_morphology:
-            _add(expand_with_morphology(seed_clean), seed_clean)
+            _add(expand_with_morphology(seed_clean, lang=lang), seed_clean)
 
         if include_longtail:
-            _add(expand_with_longtail(seed_clean), seed_clean)
+            _add(expand_with_longtail(seed_clean, lang=lang), seed_clean)
 
     # Build stats
     intent_counts: Dict[str, int] = {}
@@ -506,6 +759,7 @@ def expand_keywords(
         type_counts[mtype] = type_counts.get(mtype, 0) + 1
 
     return {
+        "lang": lang,
         "seeds": seeds,
         "keywords": all_keywords,
         "stats": {
@@ -522,7 +776,7 @@ def expand_keywords(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Keyword expander for Yandex SEO"
+        description="Keyword expander for Yandex SEO (RU + EN)"
     )
     parser.add_argument(
         "--seeds", "-s",
@@ -530,6 +784,12 @@ def main() -> None:
         type=str,
         required=True,
         help="1-3 seed keywords to expand",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=["ru", "en"],
+        default="ru",
+        help="Language for expansion (default: ru)",
     )
     parser.add_argument(
         "--geo", "-g",
@@ -590,6 +850,7 @@ def main() -> None:
         include_geo=not args.no_geo,
         include_morphology=not args.no_morphology,
         include_longtail=not args.no_longtail,
+        lang=args.lang,
     )
 
     output_str = json.dumps(result, ensure_ascii=False, indent=2)

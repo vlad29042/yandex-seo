@@ -1,8 +1,8 @@
 ---
 name: yandex-seo-cannibal
-description: "Проверка каннибализации ключевых слов на сайте"
+description: "Проверка каннибализации ключевых слов на сайте (RU + EN)"
 user-invokable: true
-argument-hint: "<domain> [--keywords keywords.json]"
+argument-hint: "<domain> [--lang ru|en] [--keywords keywords.json]"
 ---
 
 # Yandex SEO Cannibalization Check
@@ -12,6 +12,10 @@ You detect keyword cannibalization on a website -- when multiple pages compete f
 ## Input Parsing
 
 - `<domain>` -- required. The domain to check (e.g., `example.com`).
+- `--lang <ru|en>` -- optional. Language (default: ru). Determines:
+  - Yandex search region (`--region <lang>`)
+  - Language of the cannibalization report
+  - Note: cannibalization concept itself is language-agnostic, but searches and report text follow `--lang`.
 - `--keywords <file>` -- optional. Path to a JSON file containing keywords to check. Format: `["keyword1", "keyword2", ...]` or cluster plan JSON from `/yseo cluster`.
 - `--depth <N>` -- optional. How many Yandex results to check per keyword (default: 20, max: 50).
 - `--min-severity <critical|high|medium|low>` -- optional. Only report issues at or above this severity (default: low).
@@ -45,7 +49,15 @@ Cannibalization occurs when two or more pages from the same domain rank (or try 
    ls seo-clusters/*.json 2>/dev/null
    ```
 2. If found, ask the user which one to use or use the most recent.
-3. If no cluster plans exist, ask the user for keywords:
+3. If no cluster plans exist, ask the user for keywords (in target language).
+
+   **For --lang ru:**
+   > Не предоставлен файл ключевых слов и не найдено кластер-планов. Укажите ключевые слова одним из способов:
+   > - `/yseo cannibal example.com --keywords keywords.json`
+   > - Сначала запустите `/yseo cluster <seed>`, чтобы сгенерировать кластер-план
+   > - Или введите ключевые слова через запятую
+
+   **For --lang en:**
    > No keyword file provided and no cluster plans found. Please provide keywords in one of these ways:
    > - `/yseo cannibal example.com --keywords keywords.json`
    > - First run `/yseo cluster <seed>` to generate a cluster plan
@@ -55,9 +67,9 @@ Cannibalization occurs when two or more pages from the same domain rank (or try 
 
 For each keyword in the list:
 
-1. Search Yandex for the keyword (standard, not site-restricted):
+1. Search Yandex for the keyword (standard, not site-restricted; region matches `--lang`):
    ```bash
-   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 20
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region <lang> --limit 20
    ```
 
 2. From the results, find ALL URLs belonging to `<domain>`.
@@ -190,7 +202,9 @@ For each cannibalization case, recommend ONE of these actions:
 
 ### Step 6: Generate Action Plan
 
-Create a prioritized action plan:
+Create a prioritized action plan in the target language. **RU template for `--lang ru`, EN template for `--lang en`.**
+
+**Russian action plan template (for --lang ru, default):**
 
 ```markdown
 ## План действий по устранению каннибализации
@@ -214,7 +228,35 @@ Create a prioritized action plan:
 4. ...
 ```
 
+**English action plan template (for --lang en):**
+
+```markdown
+## Action Plan to Resolve Cannibalization
+
+### Urgent (CRITICAL)
+1. **Keyword:** "<keyword>"
+   - Page A: <url1> (position N)
+   - Page B: <url2> (position M)
+   - Action: MERGE
+   - Keep: <url1> (more comprehensive content, higher SERP position)
+   - Migrate from <url2>: [specific content sections]
+   - Redirect: <url2> -> <url1> (301)
+
+### Important (HIGH)
+2. ...
+
+### Medium (MEDIUM)
+3. ...
+
+### Low (LOW)
+4. ...
+```
+
 ### Step 7: Present the Report
+
+Output the report in the target language. **Russian template for `--lang ru`, English template for `--lang en`.**
+
+**Russian report template (for --lang ru, default):**
 
 ```markdown
 # Каннибализация: <domain>
@@ -270,6 +312,65 @@ Create a prioritized action plan:
 After resolving cannibalization, update these internal links:
 | Старый URL | Новый URL | Страницы со ссылкой |
 |-----------|----------|-------------------|
+| <old> | <new> | <pages linking to old> |
+```
+
+**English report template (for --lang en):**
+
+```markdown
+# Cannibalization: <domain>
+
+**Date:** YYYY-MM-DD
+**Keywords Checked:** N
+**Issues Detected:** N
+
+## Summary
+
+| Severity | Count | Recommended Action |
+|----------|-------|---------------------|
+| CRITICAL | N | Fix immediately |
+| HIGH | N | Fix within a week |
+| MEDIUM | N | Fix within a month |
+| LOW | N | Address during regular maintenance |
+
+## Non-Ranking Queries
+
+The domain does NOT appear in the top-20 for these keywords:
+- keyword1
+- keyword2
+(Not cannibalization, but indicates a content gap to fill.)
+
+## Detailed Issue Analysis
+
+### CRITICAL
+
+#### 1. "<keyword>" -- 3 pages competing
+
+| URL | Position | Title | Content (words) |
+|-----|----------|-------|------------------|
+| <url1> | 4 | <title1> | 2500 |
+| <url2> | 7 | <title2> | 1800 |
+| <url3> | 15 | <title3> | 900 |
+
+**Analysis:** <description of the overlap and problem>
+**Recommendation:** MERGE url2 and url3 into url1. 301 redirects.
+**Specific steps:**
+1. <step>
+2. <step>
+3. <step>
+
+### HIGH
+...
+
+## Action Plan
+
+[Prioritized action plan from Step 6]
+
+## Internal Linking After Fixes
+
+After resolving cannibalization, update these internal links:
+| Old URL | New URL | Pages Linking to Old |
+|---------|---------|----------------------|
 | <old> | <new> | <pages linking to old> |
 ```
 

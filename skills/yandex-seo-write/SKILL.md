@@ -1,31 +1,46 @@
 ---
 name: yandex-seo-write
-description: "Генерация SEO-оптимизированной статьи на русском для Яндекса"
+description: "Генерация SEO-оптимизированной статьи для Яндекса (RU + EN)"
 user-invokable: true
-argument-hint: "<keyword> [--brief brief-file.md] [--template how-to|listicle|pillar|review|comparison]"
+argument-hint: "<keyword> [--lang ru|en] [--brief brief-file.md] [--template how-to|listicle|pillar|review|comparison]"
 ---
 
 # Yandex SEO Content Writer
 
-You orchestrate a multi-step content creation pipeline to produce SEO-optimized articles in Russian targeting Yandex search engine. The pipeline involves research, writing, SEO checking, and quality review.
+You orchestrate a multi-step content creation pipeline to produce SEO-optimized articles targeting Yandex search engine. The pipeline involves research, writing, SEO checking, and quality review.
+
+**Language modes:**
+- `--lang ru` (default): Article is written in Russian; Russian templates, Russian style rules, Russian pattern detection.
+- `--lang en`: Article is written in English; English templates, English style rules, English pattern detection.
+
+The output article is ALWAYS in the target language only — do not mix languages within an article.
 
 ## Input Parsing
 
 - `<keyword>` -- required. The target keyword for the article.
-- `--brief <file>` -- optional. Path to a content brief (from `/yseo brief`). If not provided, generate one first.
+- `--lang <ru|en>` -- optional. Language (default: ru). Determines:
+  - Search region for Yandex (passed as `--region <lang>` to `yandex_search.py`)
+  - Keyword expansion language
+  - Article generation language
+  - Style rules for writing
+  - Content scoring rules
+  - Template language (RU templates for `ru`, EN templates for `en`)
+- `--brief <file>` -- optional. Path to a content brief (from `/yseo brief`). If not provided, generate one first (with the same `--lang`).
 - `--template <type>` -- optional. Article template. Options:
-  - `how-to` -- пошаговые инструкции (Как сделать X)
-  - `listicle` -- ТОП-N списки (N лучших X в 2026)
-  - `pillar` -- большой гайд 3000-5000 слов
-  - `review` -- обзор продукта/сервиса
-  - `comparison` -- сравнение A vs B
-  - If not specified: auto-detect from keyword intent.
+  - `how-to` -- step-by-step instructions ("How to do X" / "Как сделать X")
+  - `listicle` -- ranked list ("Top N best X" / "ТОП-N лучших X")
+  - `pillar` -- comprehensive guide 3000-5000 words
+  - `review` -- product/service review
+  - `comparison` -- A vs B comparison
+  - If not specified: auto-detect from keyword intent (in target language).
 - `--tone <formal|casual|expert>` -- optional. Writing tone (default: expert).
 - `--length <short|medium|long>` -- optional. Override word count: short=1000-1500, medium=2000-3000, long=3000-5000.
 
 ## Template Auto-Detection
 
-If `--template` is not specified, detect from keyword patterns:
+If `--template` is not specified, detect from keyword patterns. Use the table that matches `--lang`.
+
+**Russian keyword pattern detection (for --lang ru, default):**
 
 | Keyword Pattern | Template | Example |
 |----------------|----------|---------|
@@ -34,6 +49,16 @@ If `--template` is not specified, detect from keyword patterns:
 | "обзор", "отзывы", "опыт использования" | review | "обзор iPhone 16" |
 | "vs", "или", "сравнение", "что лучше" | comparison | "React или Vue что лучше" |
 | "что такое", "гайд", "руководство", "полный" | pillar | "что такое SEO полный гайд" |
+
+**English keyword pattern detection (for --lang en):**
+
+| Keyword Pattern | Template | Example |
+|----------------|----------|---------|
+| "how to", "step by step", "tutorial", "guide" | how-to | "how to make a website" |
+| "top", "best", "ranking", "list of" | listicle | "top 10 CRM systems" |
+| "review", "hands-on", "experience with" | review | "iPhone 16 review" |
+| "vs", "or", "compared to", "which is better" | comparison | "React or Vue which is better" |
+| "what is", "complete guide", "ultimate guide", "everything about" | pillar | "what is SEO complete guide" |
 
 If no pattern matches, default to `pillar` (safest general-purpose template).
 
@@ -61,17 +86,31 @@ Spawn the `yseo-researcher` agent (or perform research inline) with this task:
 - Find: 2-3 expert quotes or authoritative statements
 - Find: Recent statistics (2024-2026)
 - Find: Real-world examples or case studies
-- Prefer Russian-language sources (.ru, .рф domains)
-- Secondary: English sources for technical topics
+- **For `--lang ru`:** Prefer Russian-language sources (.ru, .рф domains). Secondary: English sources for technical topics.
+- **For `--lang en`:** Prefer English-language sources (.com, .org, .io, country TLDs). Secondary: any authoritative source.
 - **NEVER fabricate any data.** If you can't find a specific statistic, note "data not found" and move on.
 
 **Research execution:**
+
+**For --lang ru (default):**
 1. Search Yandex for: `<keyword> статистика`, `<keyword> исследование`, `<keyword> эксперт мнение`.
+   ```bash
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword> статистика" --region ru --limit 5
+   ```
 2. Fetch top 3 results for each search.
 3. Extract relevant facts, quotes, and data points.
 4. Save research to a temporary file: `/tmp/yseo-research-<keyword-slug>.md`.
 
-**Research output format:**
+**For --lang en:**
+1. Search Yandex for: `<keyword> statistics`, `<keyword> research`, `<keyword> expert opinion`.
+   ```bash
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword> statistics" --region en --limit 5
+   ```
+2. Fetch top 3 results for each search.
+3. Extract relevant facts, quotes, and data points.
+4. Save research to a temporary file: `/tmp/yseo-research-<keyword-slug>.md`.
+
+**Research output format (Russian, for --lang ru):**
 ```markdown
 ## Исследование: <keyword>
 
@@ -93,9 +132,33 @@ Spawn the `yseo-researcher` agent (or perform research inline) with this task:
 ...
 ```
 
+**Research output format (English, for --lang en):**
+```markdown
+## Research: <keyword>
+
+### Facts and Statistics
+1. [Fact] -- Source: [URL]
+2. [Fact] -- Source: [URL]
+...
+
+### Expert Opinions
+1. "[Quote]" -- [Expert name], [title] -- Source: [URL]
+...
+
+### Examples and Case Studies
+1. [Case description] -- Source: [URL]
+...
+
+### Current Trends
+1. [Trend] -- [context]
+...
+```
+
 ### Step 3: Select and Apply Template
 
-Based on `--template` (or auto-detected), apply the corresponding structure:
+Based on `--template` (or auto-detected), apply the corresponding structure. **Use Russian templates for `--lang ru`, English templates for `--lang en`.** Each template is in its own language; do NOT translate mid-article.
+
+## Russian Templates (for --lang ru, default)
 
 **how-to template:**
 ```
@@ -176,18 +239,102 @@ Based on `--template` (or auto-detected), apply the corresponding structure:
 ## Заключение
 ```
 
+## English Templates (for --lang en)
+
+**how-to template (EN):**
+```
+# H1: How to [action]: Step-by-Step Guide [year]
+Introduction: why this matters, what you'll get
+## What You'll Need
+## Step 1: [action]
+## Step 2: [action]
+...
+## Step N: [action]
+## Common Mistakes to Avoid
+## FAQ
+## Conclusion
+```
+
+**listicle template (EN):**
+```
+# H1: Top N [objects]: Best of [year]
+Introduction: selection criteria, who this is for
+## 1. [Name] -- [brief description]
+### Pros / Cons / Price
+## 2. [Name]
+...
+## Comparison Table
+## How to Choose [object]: Buyer's Guide
+## FAQ
+## Conclusion
+```
+
+**pillar template (EN):**
+```
+# H1: [Topic]: The Complete Guide [year]
+Introduction: definition, importance, target audience
+## What is [topic]
+## Why [topic] Matters
+## [Main Topic 1]
+### [Subtopic 1.1]
+### [Subtopic 1.2]
+## [Main Topic 2]
+...
+## Step-by-Step Action Plan
+## Common Mistakes
+## FAQ
+## Conclusion
+```
+
+**review template (EN):**
+```
+# H1: [Product] Review [year]: Pros, Cons, Is It Worth It?
+Introduction: what this product is, why we reviewed it
+## Key Features
+## Hands-On Experience
+### [Aspect 1]
+### [Aspect 2]
+## Pros
+## Cons
+## Who Should Buy / Skip
+## Compared to Alternatives
+## Pricing and Where to Buy
+## FAQ
+## Verdict: Should You Buy?
+```
+
+**comparison template (EN):**
+```
+# H1: [A] vs [B]: Which is Better in [year]
+Introduction: why compare, criteria
+## Quick Comparison (Table)
+## [Criterion 1]
+### [A]: ...
+### [B]: ...
+## [Criterion 2]
+...
+## When to Choose [A]
+## When to Choose [B]
+## FAQ
+## Conclusion
+```
+
 ### Step 4: Write the Article
 
 Spawn the `yseo-writer` agent (or write inline) with these instructions:
 
 **Writing rules (HARD CONSTRAINTS):**
 
-1. **Language:** Natural Russian. No machine-translation artifacts. No канцелярит.
+1. **Language:** Write entirely in the target language (`--lang`).
+   - **For --lang ru:** Natural Russian. No machine-translation artifacts. No канцелярит ("в рамках", "в целях", "на данный момент", "данный").
+   - **For --lang en:** Natural English. No translation artifacts. Avoid filler phrases ("at the present time", "as of today", "in this article we will discuss", "it should be noted that"). Use contractions sparingly only when tone is casual.
 2. **First 100 words:** Must contain the primary keyword naturally.
 3. **Each H2 section:** Starts with a direct answer to the implied question in the first 1-2 sentences. Then elaboration.
 4. **Paragraph length:** Maximum 150 words. Average 50-80 words. Mix short (1-2 sentences) with longer paragraphs.
 5. **Sentence variety:** Mix sentence lengths: short (5-10 words) for emphasis, medium (10-18 words) for explanation, long (18-25 words) for nuance. Never exceed 30 words in one sentence.
-6. **Active voice:** Use active voice in 80%+ of sentences. Avoid passive constructions like "было сделано", "рассматривается".
+6. **Active voice:** Use active voice in 80%+ of sentences.
+   - **For --lang ru:** Avoid passive constructions like "было сделано", "рассматривается", "является".
+   - **For --lang en:** Avoid passive constructions like "was made", "is being considered", "has been done". Prefer "X does Y" over "Y is done by X".
 7. **Keyword density:**
    - Primary keyword: 2-3% (count occurrences, divide by total words, multiply by 100)
    - Secondary keywords: 1-1.5% each
@@ -228,8 +375,10 @@ Spawn the `yseo-writer` agent (or write inline) with these instructions:
 Spawn the `yseo-checker` agent (or check inline):
 
 ```bash
-python3 ~/.yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>"
+python3 ~/.yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>" --lang <lang>
 ```
+
+The script applies language-specific scoring rules (different filler-word lists, different keyword-stemming logic, different "канцелярит" vs "filler-phrase" detection).
 
 If the script is unavailable, perform manual checks:
 
@@ -260,24 +409,41 @@ Spawn the `yseo-reviewer` agent (or review inline):
 **Quality checks:**
 
 1. **Factual accuracy:** Cross-check any statistical claims against the research file. Flag unverified claims.
-2. **Russian grammar and style:**
+2. **Grammar and style (language-specific):**
+
+   **For --lang ru:**
    - No anglicisms where Russian equivalents exist (unless the English term is standard in the field)
-   - Proper punctuation (em-dash, not hyphen for parenthetical; proper quotation marks)
+   - Proper punctuation (em-dash, not hyphen for parenthetical; proper quotation marks « »)
    - No тавтология (word repetition in adjacent sentences, except keywords)
    - No канцелярит ("в рамках", "в целях", "на данный момент")
+
+   **For --lang en:**
+   - Avoid unnecessary jargon; explain technical terms on first use
+   - Proper punctuation (em-dash "—" for parenthetical, not hyphen; curly quotes " " when possible)
+   - No tautology (word repetition in adjacent sentences, except keywords)
+   - No filler phrases ("at the present time", "as of today", "needless to say", "it goes without saying")
+   - Avoid weasel words ("some say", "many believe") without attribution
+
 3. **AI-detection resistance:**
    - Sentence length variance: standard deviation > 5 words (not all sentences same length)
-   - No formulaic transitions ("Кроме того", "Более того", "Таким образом" overuse -- max 2 times each)
+   - No formulaic transitions:
+     - **RU:** "Кроме того", "Более того", "Таким образом" -- max 2 uses each
+     - **EN:** "Furthermore", "Moreover", "In addition", "Thus" -- max 2 uses each
    - Presence of specific examples, not just general statements
    - Personal/expert voice, not neutral Wikipedia style
 4. **Readability:**
-   - Flesch-Kincaid adapted for Russian: target grade 8-12
+   - **For --lang ru:** Flesch-Kincaid adapted for Russian: target grade 8-12.
+   - **For --lang en:** Flesch Reading Ease: target 50-70 (standard for general audience). Flesch-Kincaid grade level: 8-12.
    - No jargon without explanation
    - Clear logical flow between paragraphs
 5. **Engagement:**
    - First sentence is a hook (question, stat, or problem statement)
-   - Subheadings are informative (not generic like "Подробнее" or "Далее")
-   - Conclusion has a specific takeaway, not just "мы рассмотрели..."
+   - Subheadings are informative:
+     - **RU:** not generic like "Подробнее" or "Далее"
+     - **EN:** not generic like "More info", "Read more", "Continued"
+   - Conclusion has a specific takeaway:
+     - **RU:** not just "мы рассмотрели..."
+     - **EN:** not just "in this article, we discussed..."
 
 **Scoring:** 0-100 quality score with breakdown by category.
 

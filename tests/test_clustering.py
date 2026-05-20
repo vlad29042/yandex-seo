@@ -7,6 +7,7 @@ Run: python -m pytest tests/test_clustering.py -v
 
 import json
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -39,6 +40,7 @@ from keyword_expander import (
     _generate_case_forms,
     _generate_plural_forms,
     classify_intent,
+    english_morphology,
     expand_keywords,
     expand_with_commercial,
     expand_with_geo,
@@ -702,6 +704,222 @@ class TestCannibalCheckModule(unittest.TestCase):
             if "keyword" in i and "keywords" not in i
         ]
         self.assertEqual(len(site_issues), 0)
+
+
+class TestEnglishKeywordExpansion(unittest.TestCase):
+    """Test English (bilingual) keyword expander functionality."""
+
+    # ------------------------------------------------------------------
+    # Basic expansion
+    # ------------------------------------------------------------------
+
+    def test_english_basic_expansion(self):
+        """`--lang en` produces standard English expansions for a seed."""
+        result = expand_keywords(["sofa"], lang="en", include_geo=False)
+        kws = [e["keyword"] for e in result["keywords"]]
+        self.assertIn("sofa", kws)
+        self.assertIn("buy sofa", kws)
+        self.assertIn("best sofa", kws)
+        # Question forms should appear (template: "how to {kw}")
+        self.assertIn("how to sofa", kws)
+        # Comparative form via morphology (short adjective-style rule)
+        self.assertTrue(any("sofas" == k for k in kws))
+        self.assertEqual(result["lang"], "en")
+        self.assertGreater(result["stats"]["total"], 30)
+
+    def test_english_lang_field_in_output(self):
+        """Output dict should include `lang` field."""
+        ru = expand_keywords(["диван"], include_geo=False)
+        en = expand_keywords(["sofa"], lang="en", include_geo=False)
+        self.assertEqual(ru["lang"], "ru")
+        self.assertEqual(en["lang"], "en")
+
+    # ------------------------------------------------------------------
+    # Morphology
+    # ------------------------------------------------------------------
+
+    def test_english_morphology_helper(self):
+        """`english_morphology()` generates plural, -ing, -ed forms."""
+        forms = english_morphology("sofa")
+        self.assertIn("sofa", forms)
+        self.assertIn("sofas", forms)
+
+        forms = english_morphology("review")
+        self.assertIn("reviews", forms)
+        self.assertIn("reviewing", forms)
+        self.assertIn("reviewed", forms)
+
+        # Words ending in -y -> -ies plural
+        forms = english_morphology("city")
+        self.assertIn("cities", forms)
+
+        # Words ending in -e drop e for -ing / add d for past
+        forms = english_morphology("make")
+        self.assertIn("making", forms)
+        self.assertIn("maked", forms)  # naive rule (real form is "made")
+                                       # we don't handle irregulars
+
+    def test_english_morphology_expansion(self):
+        """`expand_with_morphology` uses English rules for lang=en."""
+        expanded = expand_with_morphology("sofa", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertIn("sofas", kws)
+        # Original word must not be in the variants
+        self.assertNotIn("sofa", kws)
+
+        expanded = expand_with_morphology("review", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertIn("reviews", kws)
+        self.assertIn("reviewing", kws)
+        self.assertIn("reviewed", kws)
+
+    # ------------------------------------------------------------------
+    # Intent classification
+    # ------------------------------------------------------------------
+
+    def test_english_intent_classification(self):
+        """English intent signals route keywords to the right buckets."""
+        self.assertEqual(classify_intent("buy sofa cheap", lang="en"), "commercial")
+        self.assertEqual(classify_intent("sofa price", lang="en"), "commercial")
+        self.assertEqual(classify_intent("how to choose sofa", lang="en"), "informational")
+        self.assertEqual(classify_intent("sofa reviews", lang="en"), "informational")
+        self.assertEqual(classify_intent("facebook login", lang="en"), "navigational")
+        self.assertEqual(classify_intent("download free trial", lang="en"), "transactional")
+
+    def test_english_intent_default_short(self):
+        """Short keywords with no signals default to commercial."""
+        self.assertEqual(classify_intent("sofa", lang="en"), "commercial")
+
+    def test_english_intent_default_long(self):
+        """Long keywords with no signals default to informational."""
+        self.assertEqual(
+            classify_intent("large red modular leather couch", lang="en"),
+            "informational",
+        )
+
+    # ------------------------------------------------------------------
+    # Modifier expansion (commercial / informational / questions / geo)
+    # ------------------------------------------------------------------
+
+    def test_english_commercial_modifiers(self):
+        expanded = expand_with_commercial("sofa", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertIn("buy sofa", kws)
+        self.assertIn("order sofa", kws)
+        self.assertIn("sofa price", kws)
+        self.assertIn("sofa near me", kws)
+        for e in expanded:
+            self.assertEqual(e["intent"], "commercial")
+
+    def test_english_informational_modifiers(self):
+        expanded = expand_with_informational("sofa", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertIn("how to sofa", kws)
+        self.assertIn("what is sofa", kws)
+        self.assertIn("best sofa", kws)
+        self.assertIn("sofa reviews", kws)
+        for e in expanded:
+            self.assertEqual(e["intent"], "informational")
+
+    def test_english_question_expansion(self):
+        expanded = expand_with_questions("sofa", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertTrue(any("how to" in kw for kw in kws))
+        self.assertTrue(any("what is" in kw for kw in kws))
+        self.assertTrue(any("how much" in kw for kw in kws))
+
+    def test_english_geo_expansion(self):
+        expanded = expand_with_geo("sofa", cities=["new york", "london"], lang="en")
+        kws = [e["keyword"] for e in expanded]
+        self.assertTrue(any("new york" in kw for kw in kws))
+        self.assertTrue(any("london" in kw for kw in kws))
+        # Should include "in {city}" form
+        self.assertTrue(any("in new york" in kw for kw in kws))
+        # Should include generic English geo mods
+        self.assertTrue(any("near me" in kw or "online" in kw for kw in kws))
+
+    def test_english_geo_default_cities(self):
+        """When --geo is omitted, default English cities are used."""
+        expanded = expand_with_geo("sofa", lang="en")
+        kws = [e["keyword"] for e in expanded]
+        # At least one default city should appear
+        text = " | ".join(kws)
+        self.assertTrue(
+            any(city in text for city in
+                ["new york", "london", "san francisco",
+                 "los angeles", "chicago"]),
+            f"Expected a default English city, got: {kws[:10]}",
+        )
+
+    # ------------------------------------------------------------------
+    # No Russian leakage
+    # ------------------------------------------------------------------
+
+    def test_english_no_russian_leakage(self):
+        """With --lang en, output must contain zero Cyrillic characters."""
+        result = expand_keywords(["sofa"], lang="en")
+        cyrillic_re = re.compile(r"[Ѐ-ӿ]")
+        for entry in result["keywords"]:
+            self.assertIsNone(
+                cyrillic_re.search(entry["keyword"]),
+                f"Cyrillic leak in: {entry['keyword']!r}",
+            )
+
+    def test_english_no_russian_modifier_words(self):
+        """Specific Russian modifier words must not appear in English output."""
+        result = expand_keywords(["sofa"], lang="en")
+        forbidden = ["купить", "цена", "как", "недорого",
+                     "москва", "отзывы", "лучший"]
+        all_text = " ".join(e["keyword"] for e in result["keywords"])
+        for word in forbidden:
+            self.assertNotIn(word, all_text,
+                             f"Russian word '{word}' leaked into English output")
+
+    # ------------------------------------------------------------------
+    # Backward compatibility — Russian default still works
+    # ------------------------------------------------------------------
+
+    def test_russian_still_works(self):
+        """`--lang ru` (default) keeps producing Russian keywords."""
+        # Explicit lang="ru"
+        result = expand_keywords(["диван"], lang="ru", include_geo=False)
+        kws = [e["keyword"] for e in result["keywords"]]
+        self.assertIn("купить диван", kws)
+        self.assertIn("как выбрать диван", kws)
+        self.assertEqual(result["lang"], "ru")
+
+        # Default (no lang arg) — should behave identically to lang="ru"
+        result_default = expand_keywords(["диван"], include_geo=False)
+        self.assertEqual(result_default["lang"], "ru")
+        default_kws = [e["keyword"] for e in result_default["keywords"]]
+        self.assertIn("купить диван", default_kws)
+        self.assertIn("как выбрать диван", default_kws)
+
+    def test_russian_no_english_leakage(self):
+        """Russian expansion should not produce English-only modifier words."""
+        result = expand_keywords(["диван"], lang="ru", include_geo=False)
+        forbidden = ["buy ", " price", " near me", "how to ", "what is "]
+        all_text = " ".join(e["keyword"] for e in result["keywords"]).lower()
+        for token in forbidden:
+            self.assertNotIn(token, all_text,
+                             f"English token '{token}' leaked into Russian output")
+
+    def test_russian_morphology_unchanged(self):
+        """Russian morphology behavior is unchanged from baseline."""
+        expanded = expand_with_morphology("диван", lang="ru")
+        kws = [e["keyword"] for e in expanded]
+        # Genitive (дивана), instrumental (диваном), plural (диваны)
+        self.assertIn("дивана", kws)
+        self.assertIn("диваном", kws)
+        self.assertIn("диваны", kws)
+
+    # ------------------------------------------------------------------
+    # Validation
+    # ------------------------------------------------------------------
+
+    def test_invalid_lang_raises(self):
+        with self.assertRaises(ValueError):
+            expand_keywords(["sofa"], lang="fr")
 
 
 if __name__ == "__main__":

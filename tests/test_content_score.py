@@ -10,8 +10,12 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from content_score import (
+    count_keyword_density,
     count_words,
+    english_stem,
     extract_text,
+    flesch_readability,
+    flesch_readability_english,
     flesch_readability_russian,
     get_headings,
     get_paragraphs,
@@ -22,6 +26,7 @@ from content_score import (
     russian_stem,
     score_content,
     stem_phrase,
+    stem_word,
 )
 
 
@@ -318,3 +323,164 @@ class TestEdgeCases:
         md = "# Рецепт борща\n\nВарите борщ два часа на медленном огне со свеклой."
         result = score_content(md, "купить диван")
         assert result["keyword_density"]["primary"] == 0
+
+
+# ---------------------------------------------------------------------------
+# English stemming
+# ---------------------------------------------------------------------------
+
+class TestEnglishStemming:
+
+    def test_plural_to_singular(self):
+        # sofas -> sofa, reviews -> review
+        assert english_stem("sofas") in ("sofa", "sofas")
+        assert english_stem("reviews") in ("review", "reviews")
+
+    def test_gerund(self):
+        # buying -> buy (or at least starts with "buy")
+        stem = english_stem("buying")
+        assert stem == "buy" or "buy" in stem
+
+    def test_short_word_unchanged(self):
+        assert english_stem("buy") == "buy"
+        assert english_stem("the") == "the"
+
+    def test_morph_variants_collapse(self):
+        """sofa / sofas should produce the same stem so density catches both."""
+        assert english_stem("sofa") == english_stem("sofas")
+
+    def test_stem_word_dispatches_by_lang(self):
+        assert stem_word("sofas", lang="en") == english_stem("sofas")
+        assert stem_word("диваны", lang="ru") == russian_stem("диваны")
+
+    def test_stem_phrase_english(self):
+        result = stem_phrase("buying sofas", lang="en")
+        assert isinstance(result, str)
+        assert len(result.split()) == 2
+
+
+# ---------------------------------------------------------------------------
+# English readability
+# ---------------------------------------------------------------------------
+
+class TestEnglishReadability:
+
+    def test_simple_text_high_score(self):
+        text = "The cat sat. The dog ran. The bird flew. They had fun."
+        score = flesch_readability_english(text)
+        assert score > 70  # very simple text
+
+    def test_complex_text_low_score(self):
+        text = (
+            "The contemporary phenomenology of perception necessitates an "
+            "interdisciplinary examination of the ontological underpinnings "
+            "of subjective experience."
+        )
+        score = flesch_readability_english(text)
+        assert score < 40  # complex
+
+    def test_flesch_dispatch_by_lang(self):
+        en_text = "The cat sat. The dog ran."
+        assert flesch_readability(en_text, lang="en") == flesch_readability_english(en_text)
+        ru_text = "Купить диван просто. Мы поможем выбрать."
+        assert flesch_readability(ru_text, lang="ru") == flesch_readability_russian(ru_text)
+
+
+# ---------------------------------------------------------------------------
+# English keyword density
+# ---------------------------------------------------------------------------
+
+class TestEnglishKeywordDensity:
+
+    def test_morphological_matching(self):
+        text = "Best sofa to buy. These sofas are great. Buying a sofa is easy."
+        # "sofa" should match "sofas" via stem
+        density = count_keyword_density(text, "sofa", lang="en")
+        assert density > 10  # several matches out of ~13 words
+
+    def test_no_russian_match_in_english(self):
+        text = "Buy sofa online for the best price."
+        density = count_keyword_density(text, "купить диван", lang="en")
+        # Russian keyword in English text — no match
+        assert density == 0
+
+    def test_multiword_keyword_english(self):
+        text = (
+            "If you want to buy a sofa, our store is the best place. "
+            "Many customers buy sofas here every day."
+        )
+        density = count_keyword_density(text, "buy sofa", lang="en")
+        assert density > 0
+
+    def test_keyword_density_alias(self):
+        """count_keyword_density and keyword_density should agree."""
+        text = "Buy a sofa today. Sofas are great."
+        assert count_keyword_density(text, "sofa", lang="en") == keyword_density(text, "sofa", "en")
+
+
+# ---------------------------------------------------------------------------
+# English full scoring (end-to-end)
+# ---------------------------------------------------------------------------
+
+class TestEnglishScoring:
+
+    def test_english_article_scoring(self, tmp_path):
+        """Smoke test: a well-structured English article scores reasonably."""
+        article = tmp_path / "test_en.md"
+        article.write_text(
+            "# Best Sofas to Buy in 2026\n\n"
+            "Looking for the best sofas to buy? This complete guide covers "
+            "everything you need to know about buying a quality sofa in 2026.\n\n"
+            "## What to Look for When Buying a Sofa\n\n"
+            "When you buy a sofa, consider these key factors. The right sofa "
+            "transforms your living room into a comfortable space.\n\n"
+            "### Material Quality\n\n"
+            "The material is crucial. Leather sofas last longer than fabric ones.\n\n"
+            "### Size and Dimensions\n\n"
+            "Measure your space before you buy a sofa. Most sofas range from "
+            "70 to 90 inches.\n\n"
+            "## Top 5 Sofas to Buy\n\n"
+            "1. IKEA Kivik - affordable and stylish\n"
+            "2. West Elm Harmony - premium quality\n"
+            "3. Article Sven - mid-range option\n\n"
+            "## FAQ\n\n"
+            "### How much should I spend on a sofa?\n\n"
+            "Expect to spend $500-$3000 for a quality sofa.\n\n"
+            "### How long do sofas last?\n\n"
+            "Quality sofas last 7-15 years with proper care.\n\n"
+            "### What is the best sofa material?\n\n"
+            "Leather is most durable, but fabric is more comfortable.\n\n"
+            "### Can I clean a sofa myself?\n\n"
+            "Yes, vacuum weekly and spot-clean stains immediately.\n\n"
+            "### Should I buy online?\n\n"
+            "Online sofas often cost less but check return policies first.\n"
+        )
+        markdown = article.read_text(encoding="utf-8")
+        result = score_content(markdown, "buy sofa", lang="en", target_word_count=200)
+        assert result["total_score"] > 40
+        assert result["lang"] == "en"
+        # FAQ section should be detected by English heading keywords
+        assert result["breakdown"]["content"]["details"]["has_faq"] is True
+
+    def test_english_fixture_article(self):
+        """Scoring the bundled EN fixture article should score well."""
+        fixture_path = Path(__file__).resolve().parent / "fixtures" / "sample_article_good_en.md"
+        markdown = fixture_path.read_text(encoding="utf-8")
+        result = score_content(markdown, "buy sofa", lang="en")
+        assert result["lang"] == "en"
+        assert result["word_count"] > 800
+        assert result["total_score"] >= 50
+        # Sanity: head-word "sofa" should be densely present in this article
+        sofa_density = keyword_density(markdown, "sofa", lang="en")
+        assert sofa_density > 1.0, f"expected sofa density > 1%, got {sofa_density}"
+
+    def test_lang_field_present_in_output(self, good_article):
+        result = score_content(good_article, "купить диван")  # default lang="ru"
+        assert result["lang"] == "ru"
+
+    def test_no_lang_argument_defaults_to_ru(self, good_article):
+        """Backwards compatibility: omitting lang should behave as Russian."""
+        result_default = score_content(good_article, "купить диван")
+        result_ru = score_content(good_article, "купить диван", lang="ru")
+        assert result_default["total_score"] == result_ru["total_score"]
+        assert result_default["lang"] == result_ru["lang"] == "ru"

@@ -552,3 +552,167 @@ class TestUserScenario_SERPParserCommands:
         assert "features" in data
         features = data["features"]
         assert "features" in features  # nested features dict
+
+
+# ---------------------------------------------------------------------------
+# Scenario 9: Bilingual workflow — English (--lang en)
+# ---------------------------------------------------------------------------
+
+class TestUserScenario_EnglishWorkflow:
+    """
+    User story: Valeriy wants to build SEO content for English market.
+    He uses --lang en to switch from Russian to English mode.
+    Full parity expected: same features, English content/output.
+    """
+
+    def test_english_keyword_expansion(self):
+        """Expand English seed keyword."""
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "sofa", "--lang", "en", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0, f"stderr: {result.stderr}"
+        data = json.loads(result.stdout)
+        assert data["lang"] == "en"
+        keywords = [k["keyword"] for k in data["keywords"]]
+        # English modifiers present
+        assert any("buy" in kw for kw in keywords), "Missing 'buy' modifier"
+        assert any("best" in kw or "top" in kw for kw in keywords), "Missing best/top modifier"
+        # No Russian leakage
+        for kw in keywords:
+            assert not any(ord(c) >= 0x0400 and ord(c) <= 0x04FF for c in kw), \
+                f"Found Cyrillic in EN keyword: {kw}"
+
+    def test_english_intent_classification(self):
+        """English keywords get correct intent classification."""
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "buy sofa cheap", "--lang", "en", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0
+        data = json.loads(result.stdout)
+        # Seed itself should be commercial
+        seed_kw = next((k for k in data["keywords"] if k["keyword"] == "buy sofa cheap"), None)
+        assert seed_kw is not None
+        assert seed_kw["intent"] == "commercial"
+
+    def test_english_content_scoring(self):
+        """Score English article with English keyword."""
+        fixture = FIXTURES / "sample_article_good_en.md"
+        if not fixture.exists():
+            pytest.skip("English fixture not built yet")
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "content_score.py"),
+                str(fixture), "--keyword", "buy sofa", "--lang", "en", "--json",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0, f"stderr: {result.stderr}"
+        data = json.loads(result.stdout)
+        assert data["lang"] == "en"
+        assert data["total_score"] > 30
+        assert "breakdown" in data
+        # All categories present
+        for cat in ["content", "keywords", "structure", "readability", "seo_onpage"]:
+            assert cat in data["breakdown"]
+
+    def test_russian_default_preserved(self):
+        """When --lang not specified, defaults to Russian (backward compat)."""
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "диван", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0
+        data = json.loads(result.stdout)
+        assert data["lang"] == "ru"
+        keywords = [k["keyword"] for k in data["keywords"]]
+        # Russian modifiers
+        assert any("купить" in kw for kw in keywords)
+
+    def test_explicit_russian_lang_flag(self):
+        """--lang ru works explicitly."""
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "диван", "--lang", "ru", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0
+        data = json.loads(result.stdout)
+        assert data["lang"] == "ru"
+
+    def test_languages_dont_cross_pollinate(self):
+        """EN output has no Russian, RU output has no English modifiers."""
+        # EN run
+        en_result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "laptop", "--lang", "en", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        en_data = json.loads(en_result.stdout)
+        en_text = " ".join(k["keyword"] for k in en_data["keywords"]).lower()
+        # No Russian commercial modifiers in EN
+        for ru_word in ["купить", "цена", "недорого", "как выбрать"]:
+            assert ru_word not in en_text, f"Russian leaked into EN: {ru_word}"
+
+        # RU run
+        ru_result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "keyword_expander.py"),
+                "--seeds", "ноутбук", "--lang", "ru", "--no-geo",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        ru_data = json.loads(ru_result.stdout)
+        ru_text = " ".join(k["keyword"] for k in ru_data["keywords"]).lower()
+        # No English commercial modifiers in RU
+        for en_word in ["buy", "cheap", "best deal", "review"]:
+            # word-boundary check to avoid partial matches
+            import re
+            if re.search(r"\b" + re.escape(en_word) + r"\b", ru_text):
+                assert False, f"English leaked into RU: {en_word}"
+
+    def test_bilingual_content_scoring_parity(self):
+        """Same scoring framework works for both languages."""
+        ru_result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "content_score.py"),
+                str(FIXTURES / "sample_article_good.md"),
+                "--keyword", "купить диван", "--lang", "ru", "--json",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert ru_result.returncode == 0
+        ru_data = json.loads(ru_result.stdout)
+        assert ru_data["lang"] == "ru"
+
+        en_fixture = FIXTURES / "sample_article_good_en.md"
+        if not en_fixture.exists():
+            pytest.skip("English fixture not built")
+        en_result = subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "content_score.py"),
+                str(en_fixture),
+                "--keyword", "buy sofa", "--lang", "en", "--json",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert en_result.returncode == 0
+        en_data = json.loads(en_result.stdout)
+        assert en_data["lang"] == "en"
+
+        # Both should have same breakdown structure
+        assert set(ru_data["breakdown"].keys()) == set(en_data["breakdown"].keys())

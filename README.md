@@ -2,19 +2,45 @@
 
 Плагин для Claude Code, предоставляющий полный набор инструментов SEO-оптимизации под поисковую систему Яндекс. Кластеризация ключевых слов, генерация контент-брифов, написание статей, аудит страниц и проверка каннибализации.
 
+**Двуязычная поддержка (RU + EN) с полным паритетом** — все команды работают одинаково для русского (Яндекс) и английского (Yandex.com, Google) контента.
+
 ## Возможности
 
 | Команда | Описание |
 |---------|----------|
 | `/yseo cluster <keyword>` | Кластеризация ключевых слов по SERP-пересечению |
 | `/yseo brief <keyword>` | Контент-бриф на основе анализа топ-10 Яндекса |
-| `/yseo write <keyword>` | Генерация SEO-статьи на русском языке |
+| `/yseo write <keyword>` | Генерация SEO-статьи (русский или английский) |
 | `/yseo audit <url>` | Полный SEO-аудит страницы (0-100 баллов) |
 | `/yseo cannibal <domain>` | Поиск каннибализации ключевых слов |
 | `/yseo expand <keyword>` | Расширение семантического ядра |
 | `/yseo serp <keyword>` | Быстрый анализ выдачи Яндекса |
 | `/yseo plan <niche>` | Полная SEO-стратегия для ниши |
 | `/yseo status` | Проверка конфигурации и статуса |
+
+### Выбор языка
+
+Все команды принимают флаг `--lang ru|en` (по умолчанию `ru`):
+
+```bash
+/yseo cluster "купить диван" --lang ru --expand    # Русский (Яндекс)
+/yseo cluster "buy sofa" --lang en --expand        # English (Yandex.com)
+
+/yseo write "купить диван" --lang ru --template pillar
+/yseo write "buy sofa" --lang en --template listicle
+```
+
+**Что меняется при переключении языка:**
+
+| Компонент | `--lang ru` | `--lang en` |
+|-----------|-------------|-------------|
+| Поиск выдачи | Yandex.ru | Yandex.com |
+| Модификаторы | купить, цена, отзывы, как выбрать... | buy, price, reviews, how to choose... |
+| Морфология | падежи + множественное число | Porter stemming (-s, -ing, -ed) |
+| Шаблоны статей | русские (Введение / FAQ / Заключение) | английские (Introduction / FAQ / Conclusion) |
+| Стиль писателя | без канцелярита, em-dash, активный залог | no AI patterns, no jargon, active voice |
+| Источники для research | .ru, .рф приоритет | .com, .org, .edu приоритет |
+| Readability | Flesch adapted for Russian | Flesch Reading Ease (60-70 target) |
 
 ## Установка
 

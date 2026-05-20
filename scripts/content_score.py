@@ -2,12 +2,14 @@
 """Content quality scoring engine for Yandex SEO.
 
 Scores an article against SEO best practices and an optional content brief.
-Handles Russian morphology with simple suffix-stripping stemming.
+Bilingual: supports Russian (suffix-stripping stemmer, adapted Flesch) and
+English (Porter-like stemmer, standard Flesch Reading Ease).
 
 CLI usage:
   python content_score.py article.md --keyword "купить диван"
   python content_score.py article.md --keyword "купить диван" --brief brief.json
   python content_score.py article.md --keyword "купить диван" --json
+  python content_score.py article.md --keyword "buy sofa" --lang en
 """
 
 import argparse
@@ -55,8 +57,45 @@ def russian_stem(word: str) -> str:
     return word
 
 
-def stem_phrase(phrase: str) -> str:
+# ---------------------------------------------------------------------------
+# English stemming (simple Porter-like suffix stripping)
+# ---------------------------------------------------------------------------
+
+# Common English suffixes sorted by length (longest first) so longer matches win
+_EN_SUFFIXES = [
+    "ational", "fulness", "ousness", "ization",
+    "ation", "ement", "ness", "ment", "able", "ible", "tion",
+    "ize", "ate", "ity", "ful", "ous", "ive",
+    "ing", "ed", "es", "er", "est", "ly", "s",
+]
+
+
+def english_stem(word: str) -> str:
+    """Simple English suffix-stripping stemmer (Porter-like, simplified).
+
+    Not perfect, but handles common forms well enough for keyword density.
+    """
+    word = word.lower().strip()
+    if len(word) <= 3:
+        return word
+    for suffix in _EN_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def stem_word(word: str, lang: str = "ru") -> str:
+    """Stem a single word in the given language."""
+    if lang == "en":
+        return english_stem(word)
+    return russian_stem(word)
+
+
+def stem_phrase(phrase: str, lang: str = "ru") -> str:
     """Stem each word in a phrase and return joined result."""
+    if lang == "en":
+        words = re.findall(r"[a-z0-9]+", phrase.lower())
+        return " ".join(english_stem(w) for w in words)
     words = re.findall(r"[а-яёa-z0-9]+", phrase.lower())
     return " ".join(russian_stem(w) for w in words)
 
@@ -68,6 +107,12 @@ def stem_phrase(phrase: str) -> str:
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+)$", re.MULTILINE)
 _SENTENCE_SPLIT_RE = re.compile(r"[.!?]+\s+")
 _WORD_RE = re.compile(r"[а-яёa-z0-9-]+", re.IGNORECASE)
+_EN_WORD_RE = re.compile(r"[a-z0-9-]+", re.IGNORECASE)
+
+
+def _word_re_for(lang: str) -> "re.Pattern[str]":
+    """Return the appropriate word-matching pattern for the given language."""
+    return _EN_WORD_RE if lang == "en" else _WORD_RE
 
 
 def extract_text(markdown: str) -> str:
@@ -96,20 +141,20 @@ def extract_text(markdown: str) -> str:
     return text
 
 
-def count_words(text: str) -> int:
-    """Count words in text (Russian and Latin)."""
-    return len(_WORD_RE.findall(text))
+def count_words(text: str, lang: str = "ru") -> int:
+    """Count words in text. For 'en' uses Latin-only regex; otherwise mixed."""
+    return len(_word_re_for(lang).findall(text))
 
 
-def get_words(text: str) -> List[str]:
+def get_words(text: str, lang: str = "ru") -> List[str]:
     """Extract all words from text as lowercase list."""
-    return [w.lower() for w in _WORD_RE.findall(text)]
+    return [w.lower() for w in _word_re_for(lang).findall(text)]
 
 
-def get_sentences(text: str) -> List[str]:
+def get_sentences(text: str, lang: str = "ru") -> List[str]:
     """Split text into sentences."""
     sentences = _SENTENCE_SPLIT_RE.split(text.strip())
-    return [s.strip() for s in sentences if s.strip() and count_words(s) > 0]
+    return [s.strip() for s in sentences if s.strip() and count_words(s, lang) > 0]
 
 
 def get_paragraphs(markdown: str) -> List[str]:
@@ -134,23 +179,23 @@ def get_headings(markdown: str) -> List[Tuple[int, str]]:
 # Keyword density
 # ---------------------------------------------------------------------------
 
-def keyword_density(text: str, keyword: str) -> float:
+def keyword_density(text: str, keyword: str, lang: str = "ru") -> float:
     """Calculate keyword density as percentage of total words.
 
     Uses stemming to match morphological variants.
     Multi-word keywords: looks for stemmed phrase occurrences.
     """
-    words = get_words(text)
+    words = get_words(text, lang)
     total = len(words)
     if total == 0:
         return 0.0
 
-    kw_words = [w.lower() for w in _WORD_RE.findall(keyword)]
+    kw_words = [w.lower() for w in _word_re_for(lang).findall(keyword)]
     if not kw_words:
         return 0.0
 
-    kw_stems = [russian_stem(w) for w in kw_words]
-    text_stems = [russian_stem(w) for w in words]
+    kw_stems = [stem_word(w, lang) for w in kw_words]
+    text_stems = [stem_word(w, lang) for w in words]
 
     if len(kw_stems) == 1:
         # Single-word keyword: count stem matches
@@ -170,12 +215,18 @@ def keyword_density(text: str, keyword: str) -> float:
     return (matches * n / total) * 100
 
 
-def keyword_in_segment(text: str, keyword: str, first_n_words: int = 100) -> bool:
+# Alias for plan-spec naming consistency.
+def count_keyword_density(text: str, keyword: str, lang: str = "ru") -> float:
+    """Alias for keyword_density (plan-spec name)."""
+    return keyword_density(text, keyword, lang)
+
+
+def keyword_in_segment(text: str, keyword: str, first_n_words: int = 100, lang: str = "ru") -> bool:
     """Check if keyword appears in the first N words of text."""
-    words = get_words(text)
+    words = get_words(text, lang)
     segment = " ".join(words[:first_n_words])
-    kw_stems = stem_phrase(keyword)
-    segment_stems = " ".join(russian_stem(w) for w in _WORD_RE.findall(segment))
+    kw_stems = stem_phrase(keyword, lang)
+    segment_stems = " ".join(stem_word(w, lang) for w in _word_re_for(lang).findall(segment))
     return kw_stems in segment_stems
 
 
@@ -197,8 +248,8 @@ def flesch_readability_russian(text: str) -> float:
 
     Returns score 0-100 (higher = more readable).
     """
-    sentences = get_sentences(text)
-    words = get_words(text)
+    sentences = get_sentences(text, "ru")
+    words = get_words(text, "ru")
 
     if not sentences or not words:
         return 0.0
@@ -210,6 +261,48 @@ def flesch_readability_russian(text: str) -> float:
     # Adjusted coefficients for Russian
     score = 206.835 - 1.3 * avg_sentence_len - 60.1 * avg_syllables
     return max(0.0, min(100.0, score))
+
+
+def _english_syllable_count(word: str) -> int:
+    """Count syllables in an English word via vowel-group heuristic."""
+    word = word.lower()
+    count = 0
+    vowels = "aeiouy"
+    prev_vowel = False
+    for char in word:
+        is_vowel = char in vowels
+        if is_vowel and not prev_vowel:
+            count += 1
+        prev_vowel = is_vowel
+    if word.endswith("e") and count > 1:
+        count -= 1
+    return max(1, count)
+
+
+def flesch_readability_english(text: str) -> float:
+    """Standard Flesch Reading Ease for English.
+
+    Formula: 206.835 - 1.015 * (words/sentences) - 84.6 * (syllables/words)
+    Returns 0-100 (higher = easier). May exceed bounds for atypical text,
+    but most natural English yields values in [0, 100].
+    """
+    # Use re.findall directly: the plan calls for sentence-count via punctuation
+    # and word-count via \b[a-zA-Z]+\b to avoid pulling in digits/hyphens that
+    # would skew syllable averages.
+    sentences = len(re.findall(r"[.!?]+", text)) or 1
+    words = re.findall(r"\b[a-zA-Z]+\b", text)
+    word_count = len(words) or 1
+
+    total_syllables = sum(_english_syllable_count(w) for w in words)
+
+    return 206.835 - 1.015 * (word_count / sentences) - 84.6 * (total_syllables / word_count)
+
+
+def flesch_readability(text: str, lang: str = "ru") -> float:
+    """Dispatch to the right readability scorer based on language."""
+    if lang == "en":
+        return flesch_readability_english(text)
+    return flesch_readability_russian(text)
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +329,7 @@ def score_content(
     keyword: str,
     target_word_count: int = 1500,
     brief: Optional[Dict] = None,
+    lang: str = "ru",
 ) -> Dict[str, Any]:
     """Score article content quality.
 
@@ -246,14 +340,22 @@ def score_content(
       4. Readability (15 pts): sentence length, variation, readability index
       5. SEO On-Page (20 pts): title, meta desc, H1 keyword, internal links
 
-    Returns full scoring breakdown as dict.
+    Args:
+        markdown: Article body in Markdown.
+        keyword: Primary target keyword.
+        target_word_count: Desired length, default 1500.
+        brief: Optional content brief dict.
+        lang: Article language, "ru" (default) or "en". Controls stemming,
+              readability formula, FAQ heading detection, and word tokenization.
+
+    Returns full scoring breakdown as dict (includes ``"lang"`` key).
     """
     plain = extract_text(markdown)
-    word_count = count_words(plain)
-    words = get_words(plain)
+    word_count = count_words(plain, lang)
+    words = get_words(plain, lang)
     headings = get_headings(markdown)
     paragraphs = get_paragraphs(markdown)
-    sentences = get_sentences(plain)
+    sentences = get_sentences(plain, lang)
     issues: List[Issue] = []
 
     # ----- 1. CONTENT (25 pts) -----
@@ -292,7 +394,11 @@ def score_content(
     content_score += int(table_score * 0.2)
 
     # FAQ section (0-20)
-    has_faq = any("вопрос" in h[1].lower() or "faq" in h[1].lower() or "чаво" in h[1].lower() for h in headings)
+    if lang == "en":
+        faq_keywords = ("faq", "frequently asked", "questions", "q&a")
+    else:
+        faq_keywords = ("вопрос", "faq", "чаво")
+    has_faq = any(any(kw in h[1].lower() for kw in faq_keywords) for h in headings)
     faq_score = 100 if has_faq else 0
     content_details["has_faq"] = has_faq
     content_score += int(faq_score * 0.2)
@@ -312,7 +418,7 @@ def score_content(
     kw_details: Dict[str, Any] = {}
 
     # Primary keyword density (0-40)
-    primary_density = keyword_density(plain, keyword)
+    primary_density = keyword_density(plain, keyword, lang)
     kw_details["primary_density"] = round(primary_density, 2)
     if 1.5 <= primary_density <= 3.5:
         density_score = 100
@@ -331,13 +437,13 @@ def score_content(
     kw_score += int(density_score * 0.4)
 
     # Keyword in first 100 words (0-20)
-    in_first_100 = keyword_in_segment(plain, keyword, 100)
+    in_first_100 = keyword_in_segment(plain, keyword, 100, lang)
     kw_details["in_first_100_words"] = in_first_100
     kw_score += 20 if in_first_100 else 0
 
     # Keyword in last 100 words (0-15)
     last_words = " ".join(words[-100:]) if len(words) >= 100 else " ".join(words)
-    in_last = keyword_in_segment(last_words, keyword, 100)
+    in_last = keyword_in_segment(last_words, keyword, 100, lang)
     kw_details["in_last_100_words"] = in_last
     kw_score += 15 if in_last else 0
 
@@ -348,7 +454,7 @@ def score_content(
         found_count = 0
         for sk in secondary_kws:
             sk_kw = sk["keyword"] if isinstance(sk, dict) else sk
-            d = keyword_density(plain, sk_kw)
+            d = keyword_density(plain, sk_kw, lang)
             secondary_densities[sk_kw] = round(d, 2)
             if d > 0.3:
                 found_count += 1
@@ -357,9 +463,9 @@ def score_content(
         kw_score += int(sec_pct * 0.25)
     else:
         # Without brief, check individual keyword words
-        kw_words_set = set(w.lower() for w in _WORD_RE.findall(keyword))
+        kw_words_set = set(w.lower() for w in _word_re_for(lang).findall(keyword))
         for w in kw_words_set:
-            d = keyword_density(plain, w)
+            d = keyword_density(plain, w, lang)
             secondary_densities[w] = round(d, 2)
         kw_score += 15  # Partial credit without brief
 
@@ -417,7 +523,7 @@ def score_content(
     struct_score += int(heading_density_score * 0.2)
 
     # Paragraph lengths (0-20)
-    para_word_counts = [count_words(p) for p in paragraphs]
+    para_word_counts = [count_words(p, lang) for p in paragraphs]
     over_150 = sum(1 for c in para_word_counts if c > 150)
     struct_details["paragraph_count"] = len(paragraphs)
     struct_details["over_150_word_paragraphs"] = over_150
@@ -451,7 +557,7 @@ def score_content(
 
     # Average sentence length (0-40)
     if sentences:
-        sent_lengths = [count_words(s) for s in sentences]
+        sent_lengths = [count_words(s, lang) for s in sentences]
         avg_sent_len = sum(sent_lengths) / len(sent_lengths)
         read_details["avg_sentence_words"] = round(avg_sent_len, 1)
         read_details["sentence_count"] = len(sentences)
@@ -469,7 +575,7 @@ def score_content(
 
     # Sentence length variation (0-30)
     if sentences and len(sentences) > 2:
-        sent_lengths = [count_words(s) for s in sentences]
+        sent_lengths = [count_words(s, lang) for s in sentences]
         std_dev = (sum((l - avg_sent_len) ** 2 for l in sent_lengths) / len(sent_lengths)) ** 0.5
         read_details["sentence_length_std"] = round(std_dev, 1)
         if std_dev >= 5:
@@ -483,7 +589,7 @@ def score_content(
         read_details["sentence_length_std"] = 0
 
     # Flesch readability (0-30)
-    flesch = flesch_readability_russian(plain)
+    flesch = flesch_readability(plain, lang)
     read_details["flesch_score"] = round(flesch, 1)
     if flesch >= 60:
         read_score += 30
@@ -511,7 +617,7 @@ def score_content(
         seo_details["h1_text"] = h1_text
         seo_details["h1_length"] = len(h1_text)
 
-        kw_in_h1 = keyword_in_segment(h1_text, keyword, 100)
+        kw_in_h1 = keyword_in_segment(h1_text, keyword, 100, lang)
         seo_details["keyword_in_h1"] = kw_in_h1
 
         if kw_in_h1 and len(h1_text) <= 70:
@@ -531,7 +637,7 @@ def score_content(
         first_para = paragraphs[0]
         first_para_len = len(first_para)
         seo_details["first_paragraph_length"] = first_para_len
-        has_kw_intro = keyword_in_segment(first_para, keyword, 100)
+        has_kw_intro = keyword_in_segment(first_para, keyword, 100, lang)
         seo_details["keyword_in_intro"] = has_kw_intro
         if has_kw_intro and first_para_len <= 300:
             seo_score += 20
@@ -601,6 +707,7 @@ def score_content(
 
     return {
         "total_score": total_score,
+        "lang": lang,
         "breakdown": {
             "content": {
                 "score": content_result.score,
@@ -644,7 +751,7 @@ def score_content(
         },
         "heading_structure": heading_structure,
         "paragraph_stats": para_stats,
-        "readability_index": round(flesch_readability_russian(plain), 1),
+        "readability_index": round(flesch_readability(plain, lang), 1),
     }
 
 
@@ -660,6 +767,7 @@ def main() -> None:
     parser.add_argument("--keyword", "-k", required=True, help="Primary keyword to score against")
     parser.add_argument("--brief", "-b", default=None, help="Path to JSON content brief")
     parser.add_argument("--target-words", "-w", type=int, default=1500, help="Target word count (default: 1500)")
+    parser.add_argument("--lang", choices=["ru", "en"], default="ru", help="Article language (default: ru)")
     parser.add_argument("--json", action="store_true", help="Output raw JSON (default: human-readable)")
 
     args = parser.parse_args()
@@ -682,6 +790,7 @@ def main() -> None:
         keyword=args.keyword,
         target_word_count=args.target_words,
         brief=brief,
+        lang=args.lang,
     )
 
     if args.json:

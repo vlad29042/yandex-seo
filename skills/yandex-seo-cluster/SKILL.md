@@ -1,8 +1,8 @@
 ---
 name: yandex-seo-cluster
-description: "Кластеризация ключевых слов по SERP-пересечению Яндекса"
+description: "Кластеризация ключевых слов по SERP-пересечению Яндекса (RU + EN)"
 user-invokable: true
-argument-hint: "<seed-keyword> [--expand] [--site domain.com]"
+argument-hint: "<seed-keyword> [--lang ru|en] [--expand] [--site domain.com]"
 ---
 
 # Yandex SEO Keyword Clustering
@@ -12,7 +12,11 @@ You perform keyword clustering based on Yandex SERP overlap. Two URLs sharing 3+
 ## Input Parsing
 
 Parse the command arguments:
-- `<seed-keyword>` -- required. The starting keyword (can be in Russian).
+- `<seed-keyword>` -- required. The starting keyword (in Russian or English).
+- `--lang <ru|en>` -- optional. Language (default: ru). Determines:
+  - Search region for Yandex (`--region <lang>` to `yandex_search.py`)
+  - Keyword expansion language (modifiers, question forms)
+  - Cluster summary report language
 - `--expand` -- optional flag. If set, expand the seed into 30-50 related keywords before clustering.
 - `--site <domain>` -- optional. If set, also run cannibalization check for this domain.
 - `--threshold <N>` -- optional. SERP overlap threshold (default: 3). Lower = more aggressive clustering.
@@ -27,15 +31,22 @@ Parse the command arguments:
 - If the user provided multiple comma-separated keywords, split them into a list.
 
 **If `--expand` IS set:**
-1. Run the keyword expander:
+1. Run the keyword expander with the target language:
    ```bash
-   python3 ~/.yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --count 40
+   python3 ~/.yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --lang <lang> --count 40
    ```
 2. The script outputs a JSON list of keyword objects: `[{"keyword": "...", "type": "..."}]`.
-3. Parse the output. If the script fails or returns empty, fall back to manual expansion:
+3. Parse the output. If the script fails or returns empty, fall back to manual expansion in the target language:
+
+   **If --lang ru (default):**
    - Add common Russian modifiers: "купить", "цена", "отзывы", "лучший", "как", "что такое", "рейтинг", "сравнение", "топ", "бесплатно".
    - Add question forms: "как выбрать <keyword>", "что лучше <keyword>", "какой <keyword> выбрать".
    - Add long-tail: "<keyword> для начинающих", "<keyword> в 2026 году", "<keyword> пошаговая инструкция".
+
+   **If --lang en:**
+   - Add common English modifiers: "buy", "price", "reviews", "best", "how to", "what is", "ranking", "comparison", "top", "free".
+   - Add question forms: "how to choose <keyword>", "best <keyword> for", "<keyword> vs", "which <keyword> is best".
+   - Add long-tail: "<keyword> for beginners", "<keyword> in 2026", "<keyword> step by step guide".
 4. Deduplicate the list. Remove exact duplicates and near-duplicates (differ only by word order).
 
 ### Step 2: Collect SERP Data
@@ -48,9 +59,9 @@ For each keyword in the list:
    [ -f "$CACHE_FILE" ] && [ $(find "$CACHE_FILE" -mmin -1440 2>/dev/null | wc -l) -gt 0 ] && echo "CACHED" || echo "FETCH"
    ```
 
-2. If not cached or expired, fetch from Yandex:
+2. If not cached or expired, fetch from Yandex (region matches `--lang`):
    ```bash
-   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region <lang> --limit 10
    ```
 
 3. Parse the SERP results. Extract for each result:
@@ -65,10 +76,10 @@ For each keyword in the list:
 
 ### Step 3: Build Clusters
 
-Run the clustering algorithm:
+Run the clustering algorithm (pass `--lang` so language-specific normalization rules apply):
 
 ```bash
-python3 ~/.yandex-seo/scripts/serp_cluster.py --input <serp-data-file> --threshold 3
+python3 ~/.yandex-seo/scripts/serp_cluster.py --input <serp-data-file> --lang <lang> --threshold 3
 ```
 
 If the script is unavailable, perform clustering manually using this algorithm:
@@ -95,7 +106,7 @@ For each cluster:
 ### Step 5: Cannibalization Check (if --site is set)
 
 ```bash
-python3 ~/.yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file>
+python3 ~/.yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file> --lang <lang>
 ```
 
 If the script is unavailable, check manually:
@@ -145,7 +156,9 @@ If the script is unavailable, check manually:
 
 ### Step 7: Present Summary
 
-Output a human-readable markdown report:
+Output a human-readable markdown report in the target language.
+
+**Russian summary (for --lang ru, default):**
 
 ```markdown
 ## Результаты кластеризации: <seed-keyword>
@@ -179,6 +192,42 @@ If cannibalization was checked, append:
 | Ключевое слово | Страницы | Серьезность | Рекомендация |
 |---|---|---|---|
 | keyword | url1, url2 | CRITICAL | Объединить в одну страницу |
+```
+
+**English summary (for --lang en):**
+
+```markdown
+## Clustering Results: <seed-keyword>
+
+**Total Keywords:** N
+**Clusters:** N
+**Unclustered:** N
+
+### Cluster 1: <Primary Keyword> (N keys)
+**Pillar Page:** <primary keyword>
+**On-page Sections:** keyword1, keyword2, keyword3
+**Separate Articles:** keyword4, keyword5
+**Cluster Links:** #2, #5
+
+### Cluster 2: ...
+
+### Internal Linking Plan
+- Cluster 1 (pillar) <-> Cluster 2 (pillar): via key "..."
+- ...
+
+### Priority Recommendations
+1. **Start with:** Cluster N -- largest, highest traffic potential
+2. **Then:** Cluster M -- high commercial intent
+3. ...
+```
+
+If cannibalization was checked, append:
+
+```markdown
+### Cannibalization on <domain>
+| Keyword | Pages | Severity | Recommendation |
+|---|---|---|---|
+| keyword | url1, url2 | CRITICAL | Merge into one page |
 ```
 
 ## Error Handling
