@@ -21,11 +21,13 @@
 ### Быстрая установка
 
 ```bash
-git clone <repo-url> /root/yandex-seo
-cd /root/yandex-seo
+git clone <repo-url> yandex-seo
+cd yandex-seo
 chmod +x install.sh
 ./install.sh
 ```
+
+Установщик можно запускать из любой директории — он работает относительно своего расположения.
 
 Скрипт установки:
 1. Проверит Python 3.10+ и необходимые модули

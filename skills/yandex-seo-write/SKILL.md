@@ -228,7 +228,7 @@ Spawn the `yseo-writer` agent (or write inline) with these instructions:
 Spawn the `yseo-checker` agent (or check inline):
 
 ```bash
-python3 /root/yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>"
+python3 ~/.yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>"
 ```
 
 If the script is unavailable, perform manual checks:

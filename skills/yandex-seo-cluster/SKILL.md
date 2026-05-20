@@ -29,7 +29,7 @@ Parse the command arguments:
 **If `--expand` IS set:**
 1. Run the keyword expander:
    ```bash
-   python3 /root/yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --count 40
+   python3 ~/.yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --count 40
    ```
 2. The script outputs a JSON list of keyword objects: `[{"keyword": "...", "type": "..."}]`.
 3. Parse the output. If the script fails or returns empty, fall back to manual expansion:
@@ -50,7 +50,7 @@ For each keyword in the list:
 
 2. If not cached or expired, fetch from Yandex:
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
    ```
 
 3. Parse the SERP results. Extract for each result:
@@ -68,7 +68,7 @@ For each keyword in the list:
 Run the clustering algorithm:
 
 ```bash
-python3 /root/yandex-seo/scripts/serp_cluster.py --input <serp-data-file> --threshold 3
+python3 ~/.yandex-seo/scripts/serp_cluster.py --input <serp-data-file> --threshold 3
 ```
 
 If the script is unavailable, perform clustering manually using this algorithm:
@@ -95,7 +95,7 @@ For each cluster:
 ### Step 5: Cannibalization Check (if --site is set)
 
 ```bash
-python3 /root/yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file>
+python3 ~/.yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file>
 ```
 
 If the script is unavailable, check manually:

@@ -130,19 +130,17 @@ for agent in "${AGENT_FILES[@]}"; do
 done
 
 # -------------------------------------------------------
-# 6. Make scripts executable
+# 6. Create config directory and copy scripts
 # -------------------------------------------------------
-info "Setting script permissions..."
-chmod +x "${SCRIPT_DIR}/scripts/"*.py 2>/dev/null || true
-ok "Scripts marked executable"
-
-# -------------------------------------------------------
-# 7. Create config directory and config file
-# -------------------------------------------------------
-info "Setting up configuration..."
-
+info "Setting up configuration directory..."
 mkdir -p "${CONFIG_DIR}"
 mkdir -p "${CONFIG_DIR}/cache"
+mkdir -p "${CONFIG_DIR}/scripts"
+
+info "Installing scripts to ${CONFIG_DIR}/scripts..."
+cp "${SCRIPT_DIR}/scripts/"*.py "${CONFIG_DIR}/scripts/"
+chmod +x "${CONFIG_DIR}/scripts/"*.py 2>/dev/null || true
+ok "Scripts installed and executable"
 
 if [ -f "$CONFIG_FILE" ]; then
     ok "Config file already exists: ${CONFIG_FILE}"
@@ -213,19 +211,23 @@ for agent in "${AGENT_FILES[@]}"; do
     fi
 done
 
-if [ -f "${SCRIPT_DIR}/scripts/content_score.py" ]; then
-    ok "  Script: content_score.py"
-else
-    err "  Script: content_score.py -- MISSING"
-    ALL_OK=false
-fi
-
-if [ -f "${SCRIPT_DIR}/scripts/config.py" ]; then
-    ok "  Script: config.py"
-else
-    err "  Script: config.py -- MISSING"
-    ALL_OK=false
-fi
+REQUIRED_SCRIPTS=(
+    "yandex_search.py"
+    "serp_cluster.py"
+    "serp_parser.py"
+    "keyword_expander.py"
+    "cannibal_check.py"
+    "content_score.py"
+    "config.py"
+)
+for script in "${REQUIRED_SCRIPTS[@]}"; do
+    if [ -f "${CONFIG_DIR}/scripts/${script}" ]; then
+        ok "  Script: ${script}"
+    else
+        err "  Script: ${script} -- MISSING at ${CONFIG_DIR}/scripts/"
+        ALL_OK=false
+    fi
+done
 
 # -------------------------------------------------------
 # 9. Summary

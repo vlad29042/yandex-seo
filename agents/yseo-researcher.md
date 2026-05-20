@@ -43,7 +43,7 @@ Generate 5-8 search queries in Russian covering different angles:
 For each query, search Yandex:
 
 ```bash
-python3 /root/yandex-seo/scripts/yandex_search.py web "<query>" --region ru --limit 5
+python3 ~/.yandex-seo/scripts/yandex_search.py web "<query>" --region ru --limit 5
 ```
 
 If the Yandex API is unavailable, use WebSearch as a fallback.

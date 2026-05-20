@@ -15,7 +15,7 @@ Before executing ANY command, verify the environment:
 
 1. Check that config exists:
    ```bash
-   python3 /root/yandex-seo/scripts/config.py
+   python3 ~/.yandex-seo/scripts/config.py
    ```
    If `api_key` shows `(not set)` or `folder_id` shows `(not set)`, inform the user:
    > API ключ Яндекса не настроен. Запустите `/yseo status` для диагностики или задайте переменные окружения:
@@ -24,7 +24,7 @@ Before executing ANY command, verify the environment:
 
 2. Check that required scripts exist:
    ```bash
-   ls /root/yandex-seo/scripts/yandex_search.py /root/yandex-seo/scripts/serp_cluster.py /root/yandex-seo/scripts/keyword_expander.py /root/yandex-seo/scripts/cannibal_check.py /root/yandex-seo/scripts/content_score.py 2>&1
+   ls ~/.yandex-seo/scripts/yandex_search.py ~/.yandex-seo/scripts/serp_cluster.py ~/.yandex-seo/scripts/keyword_expander.py ~/.yandex-seo/scripts/cannibal_check.py ~/.yandex-seo/scripts/content_score.py 2>&1
    ```
    Report any missing scripts. These are the core tools.
 
@@ -41,19 +41,19 @@ Execute the `yandex-seo-cluster` skill with the provided arguments. Steps:
 1. Parse arguments: extract `<seed-keyword>`, detect `--expand` flag, extract `--site` value if present.
 2. If `--expand` is set, first run keyword expansion:
    ```bash
-   python3 /root/yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --count 40
+   python3 ~/.yandex-seo/scripts/keyword_expander.py "<seed-keyword>" --count 40
    ```
 3. For each keyword (seed or expanded list), search Yandex:
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
    ```
 4. Run SERP clustering:
    ```bash
-   python3 /root/yandex-seo/scripts/serp_cluster.py --input <serp-results-file> --threshold 3
+   python3 ~/.yandex-seo/scripts/serp_cluster.py --input <serp-results-file> --threshold 3
    ```
 5. If `--site` specified, check cannibalization:
    ```bash
-   python3 /root/yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file>
+   python3 ~/.yandex-seo/scripts/cannibal_check.py "<domain>" --keywords <keywords-file>
    ```
 6. Save results to `seo-clusters/<date>-<seed-slug>.json` in the current working directory.
 7. Present a markdown summary: cluster map, recommended pillar/spoke structure, internal link plan.
@@ -66,7 +66,7 @@ Execute the `yandex-seo-brief` skill. Steps:
 
 1. Search Yandex top-10 for the keyword:
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
    ```
 2. For each result in top-10, fetch the page and analyze:
    - Word count, heading structure, key topics, meta title/description, content type.
@@ -123,7 +123,7 @@ Execute the `yandex-seo-cannibal` skill. Steps:
 Steps:
 1. Run keyword expander:
    ```bash
-   python3 /root/yandex-seo/scripts/keyword_expander.py "<seed>" --count 50
+   python3 ~/.yandex-seo/scripts/keyword_expander.py "<seed>" --count 50
    ```
 2. Present results grouped by intent type (informational, transactional, navigational).
 3. Show estimated search volume indicators if available.
@@ -135,7 +135,7 @@ Steps:
 Steps:
 1. Search Yandex:
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
    ```
 2. Present top-10 results with: position, title, URL, snippet.
 3. Analyze SERP features: snippets, quick answers, images, video, maps.
@@ -183,12 +183,12 @@ This is the most comprehensive command. Execute in phases:
 Steps:
 1. Run config check:
    ```bash
-   python3 /root/yandex-seo/scripts/config.py
+   python3 ~/.yandex-seo/scripts/config.py
    ```
 2. Check all script files exist:
    ```bash
    for f in yandex_search.py serp_cluster.py keyword_expander.py cannibal_check.py content_score.py; do
-     [ -f "/root/yandex-seo/scripts/$f" ] && echo "OK: $f" || echo "MISSING: $f"
+     [ -f "~/.yandex-seo/scripts/$f" ] && echo "OK: $f" || echo "MISSING: $f"
    done
    ```
 3. Check output directories:

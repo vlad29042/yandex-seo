@@ -23,7 +23,7 @@ You analyze the Yandex top-10 for a target keyword and generate a comprehensive 
 Fetch SERP results for the target keyword:
 
 ```bash
-python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
+python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 10
 ```
 
 Parse the results. Extract: position, URL, title, snippet, domain.

@@ -57,7 +57,7 @@ For each keyword in the list:
 
 1. Search Yandex for the keyword (standard, not site-restricted):
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 20
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 20
    ```
 
 2. From the results, find ALL URLs belonging to `<domain>`.

@@ -122,7 +122,7 @@ If `--competitors` is set:
 
 1. Search Yandex for the target keyword:
    ```bash
-   python3 /root/yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 5
+   python3 ~/.yandex-seo/scripts/yandex_search.py web "<keyword>" --region ru --limit 5
    ```
 2. Take the top 3 results (excluding the audited URL if it appears).
 3. Fetch each competitor page and perform a lightweight analysis: word count, H2 count, keyword density, images, schema markup.

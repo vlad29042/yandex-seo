@@ -35,7 +35,7 @@ Read the entire article file. Parse:
 
 If available:
 ```bash
-python3 /root/yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>"
+python3 ~/.yandex-seo/scripts/content_score.py "<article-file>" --keyword "<keyword>"
 ```
 
 Parse the JSON output for automated metrics. Use these as the baseline.
